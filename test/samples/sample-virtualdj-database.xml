@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<VirtualDJ_Database Version="8.5">
+ <Song FilePath="D:\Karaoke\DK200-02 - Queen - Bohemian Rhapsody.zip" FileSize="4100000">
+  <Tags Author="Queen" Title="Bohemian Rhapsody" Flag="1" />
+  <Infos SongLength="180.0" FirstSeen="1710000000" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK201-03 - Queen - Don&apos;t Stop Me Now.zip" FileSize="4107919">
+  <Tags Author="Queen" Title="Don&apos;t Stop Me Now" Flag="1" />
+  <Infos SongLength="181.0" FirstSeen="1710004321" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK202-04 - Neil Diamond - Sweet Caroline.zip" FileSize="4115838">
+  <Tags Author="Neil Diamond" Title="Sweet Caroline" Flag="1" />
+  <Infos SongLength="182.0" FirstSeen="1710008642" />
+ </Song>
+ <Song FilePath="D:\Karaoke\PK202-05 - Neil Diamond - Sweet Caroline.zip" FileSize="4123757">
+  <Tags Author="Neil Diamond" Title="Sweet Caroline" Flag="1" />
+  <Infos SongLength="183.0" FirstSeen="1710012963" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK203-06 - The Killers - Mr. Brightside.zip" FileSize="4131676">
+  <Infos SongLength="184.0" FirstSeen="1710017284" />
+ </Song>
+ <Song FilePath="D:\Karaoke\PK203-07 - The Killers - Mr. Brightside.zip" FileSize="4139595">
+  <Infos SongLength="185.0" FirstSeen="1710021605" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK204-08 - Guns N&apos; Roses - Sweet Child o&apos; Mine.zip" FileSize="4147514">
+  <Tags Author="Guns N&apos; Roses" Title="Sweet Child o&apos; Mine" Flag="1" />
+  <Infos SongLength="186.0" FirstSeen="1710025926" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK205-09 - UB40 - Red Red Wine.zip" FileSize="4155433">
+  <Tags Author="UB40" Title="Red Red Wine" Flag="1" />
+  <Infos SongLength="187.0" FirstSeen="1710030247" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK206-10 - Blink 182 - All the Small Things.zip" FileSize="4163352">
+  <Tags Author="Blink 182" Title="All the Small Things" Flag="1" />
+  <Infos SongLength="188.0" FirstSeen="1710034568" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK207-11 - East 17 - Stay Another Day.zip" FileSize="4171271">
+  <Tags Author="East 17" Title="Stay Another Day" Flag="1" />
+  <Infos SongLength="189.0" FirstSeen="1710038889" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK208-12 - ABBA - Dancing Queen.zip" FileSize="4179190">
+  <Infos SongLength="190.0" FirstSeen="1710043210" />
+ </Song>
+ <Song FilePath="D:\Karaoke\PK208-13 - ABBA - Dancing Queen.zip" FileSize="4187109">
+  <Infos SongLength="191.0" FirstSeen="1710047531" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK209-14 - ABBA - Mamma Mia.zip" FileSize="4195028">
+  <Tags Author="ABBA" Title="Mamma Mia" Flag="1" />
+  <Infos SongLength="192.0" FirstSeen="1710051852" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK210-01 - ABBA - Waterloo.zip" FileSize="4202947">
+  <Tags Author="ABBA" Title="Waterloo" Flag="1" />
+  <Infos SongLength="193.0" FirstSeen="1710056173" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK211-02 - Robbie Williams - Angels.zip" FileSize="4210866">
+  <Tags Author="Robbie Williams" Title="Angels" Flag="1" />
+  <Infos SongLength="194.0" FirstSeen="1710060494" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK212-03 - Robbie Williams - Let Me Entertain You.zip" FileSize="4218785">
+  <Tags Author="Robbie Williams" Title="Let Me Entertain You" Flag="1" />
+  <Infos SongLength="195.0" FirstSeen="1710064815" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK213-04 - Amy Winehouse - Valerie.zip" FileSize="4226704">
+  <Infos SongLength="196.0" FirstSeen="1710069136" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK214-05 - Amy Winehouse - Back to Black.zip" FileSize="4234623">
+  <Tags Author="Amy Winehouse" Title="Back to Black" Flag="1" />
+  <Infos SongLength="197.0" FirstSeen="1710073457" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK215-06 - Oasis - Wonderwall.zip" FileSize="4242542">
+  <Tags Author="Oasis" Title="Wonderwall" Flag="1" />
+  <Infos SongLength="198.0" FirstSeen="1710077778" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK216-07 - Oasis - Don&apos;t Look Back in Anger.zip" FileSize="4250461">
+  <Tags Author="Oasis" Title="Don&apos;t Look Back in Anger" Flag="1" />
+  <Infos SongLength="199.0" FirstSeen="1710082099" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK217-08 - Lady Gaga and Bradley Cooper - Shallow.zip" FileSize="4258380">
+  <Tags Author="Lady Gaga and Bradley Cooper" Title="Shallow" Flag="1" />
+  <Infos SongLength="200.0" FirstSeen="1710086420" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK218-09 - Dolly Parton - 9 to 5.zip" FileSize="4266299">
+  <Infos SongLength="201.0" FirstSeen="1710090741" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK219-10 - Dolly Parton - Jolene.zip" FileSize="4274218">
+  <Tags Author="Dolly Parton" Title="Jolene" Flag="1" />
+  <Infos SongLength="202.0" FirstSeen="1710095062" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK220-11 - Dolly Parton and Kenny Rogers - Islands in the Stream.zip" FileSize="4282137">
+  <Tags Author="Dolly Parton and Kenny Rogers" Title="Islands in the Stream" Flag="1" />
+  <Infos SongLength="203.0" FirstSeen="1710099383" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK221-12 - Gloria Gaynor - I Will Survive.zip" FileSize="4290056">
+  <Tags Author="Gloria Gaynor" Title="I Will Survive" Flag="1" />
+  <Infos SongLength="204.0" FirstSeen="1710103704" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK222-13 - Tina Turner - Proud Mary.zip" FileSize="4297975">
+  <Tags Author="Tina Turner" Title="Proud Mary" Flag="1" />
+  <Infos SongLength="205.0" FirstSeen="1710108025" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK223-14 - Tina Turner - Simply the Best.zip" FileSize="4305894">
+  <Infos SongLength="206.0" FirstSeen="1710112346" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK224-01 - Bon Jovi - Livin&apos; on a Prayer.zip" FileSize="4313813">
+  <Tags Author="Bon Jovi" Title="Livin&apos; on a Prayer" Flag="1" />
+  <Infos SongLength="207.0" FirstSeen="1710116667" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK225-02 - Bonnie Tyler - Total Eclipse of the Heart.zip" FileSize="4321732">
+  <Tags Author="Bonnie Tyler" Title="Total Eclipse of the Heart" Flag="1" />
+  <Infos SongLength="208.0" FirstSeen="1710120988" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK226-03 - Adele - Rolling in the Deep.zip" FileSize="4329651">
+  <Tags Author="Adele" Title="Rolling in the Deep" Flag="1" />
+  <Infos SongLength="209.0" FirstSeen="1710125309" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK227-04 - Adele - Someone Like You.zip" FileSize="4337570">
+  <Tags Author="Adele" Title="Someone Like You" Flag="1" />
+  <Infos SongLength="210.0" FirstSeen="1710129630" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK228-05 - Tom Jones - Delilah.zip" FileSize="4345489">
+  <Infos SongLength="211.0" FirstSeen="1710133951" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK229-06 - Tom Jones - It&apos;s Not Unusual.zip" FileSize="4353408">
+  <Tags Author="Tom Jones" Title="It&apos;s Not Unusual" Flag="1" />
+  <Infos SongLength="212.0" FirstSeen="1710138272" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK230-07 - Kings of Leon - Sex on Fire.zip" FileSize="4361327">
+  <Tags Author="Kings of Leon" Title="Sex on Fire" Flag="1" />
+  <Infos SongLength="213.0" FirstSeen="1710142593" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK231-08 - Stereophonics - Dakota.zip" FileSize="4369246">
+  <Tags Author="Stereophonics" Title="Dakota" Flag="1" />
+  <Infos SongLength="214.0" FirstSeen="1710146914" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK232-09 - Lindisfarne - Run for Home.zip" FileSize="4377165">
+  <Tags Author="Lindisfarne" Title="Run for Home" Flag="1" />
+  <Infos SongLength="215.0" FirstSeen="1710151235" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK233-10 - Lindisfarne - Fog on the Tyne.zip" FileSize="4385084">
+  <Infos SongLength="216.0" FirstSeen="1710155556" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK234-11 - Traditional - Blaydon Races.zip" FileSize="4393003">
+  <Tags Author="Traditional" Title="Blaydon Races" Flag="1" />
+  <Infos SongLength="217.0" FirstSeen="1710159877" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK235-12 - The Pogues and Kirsty MacColl - Fairytale of New York.zip" FileSize="4400922">
+  <Tags Author="The Pogues and Kirsty MacColl" Title="Fairytale of New York" Flag="1" />
+  <Infos SongLength="218.0" FirstSeen="1710164198" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK236-13 - Wham! - Last Christmas.zip" FileSize="4408841">
+  <Tags Author="Wham!" Title="Last Christmas" Flag="1" />
+  <Infos SongLength="219.0" FirstSeen="1710168519" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK237-14 - Slade - Merry Xmas Everybody.zip" FileSize="4416760">
+  <Tags Author="Slade" Title="Merry Xmas Everybody" Flag="1" />
+  <Infos SongLength="220.0" FirstSeen="1710172840" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK238-01 - John Travolta and Olivia Newton-John - Summer Nights.zip" FileSize="4424679">
+  <Infos SongLength="221.0" FirstSeen="1710177161" />
+ </Song>
+ <Song FilePath="D:\Karaoke\DK239-02 - Spice Girls - Wannabe.zip" FileSize="4432598">
+  <Tags Author="Spice Girls" Title="Wannabe" Flag="1" />
+  <Infos SongLength="222.0" FirstSeen="1710181482" />
+ </Song>
+ <Song FilePath="D:\Music\Dance\New Order - Blue Monday.mp3" FileSize="4440517">
+  <Tags Author="New Order" Title="Blue Monday" Flag="1" />
+  <Infos SongLength="223.0" FirstSeen="1710185803" />
+ </Song>
+ <Song FilePath="D:\Music\Dance\Faithless - Insomnia.mp3" FileSize="4448436">
+  <Tags Author="Faithless" Title="Insomnia" Flag="1" />
+  <Infos SongLength="224.0" FirstSeen="1710190124" />
+ </Song>
+ <Song FilePath="D:\Music\Dance\Daft Punk - One More Time.mp3" FileSize="4456355">
+  <Tags Author="Daft Punk" Title="One More Time" Flag="1" />
+  <Infos SongLength="225.0" FirstSeen="1710194445" />
+ </Song>
+ <Song FilePath="D:\Music\Dance\Robin S - Show Me Love.mp3" FileSize="4464274">
+  <Tags Author="Robin S" Title="Show Me Love" Flag="1" />
+  <Infos SongLength="226.0" FirstSeen="1710198766" />
+ </Song>
+ <Song FilePath="D:\Music\Dance\Snap! - Rhythm Is a Dancer.mp3" FileSize="4472193">
+  <Tags Author="Snap!" Title="Rhythm Is a Dancer" Flag="1" />
+  <Infos SongLength="227.0" FirstSeen="1710203087" />
+ </Song>
+ <Song FilePath="D:\Music\Dance\Gala - Freed from Desire.mp3" FileSize="4480112">
+  <Tags Author="Gala" Title="Freed from Desire" Flag="1" />
+  <Infos SongLength="228.0" FirstSeen="1710207408" />
+ </Song>
+</VirtualDJ_Database>

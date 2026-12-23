@@ -1,0 +1,41 @@
+/* The pub TV screen. Sized in viewport units so it fills any screen, from a laptop to a 4K telly. */
+html,body,#root{height:100%}
+body{margin:0;overflow:hidden}
+.tv{height:100vh;width:100vw;display:flex;flex-direction:column;padding:3.2vh 3.4vw 2.2vh;box-sizing:border-box;font-family:'Inter Tight',-apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+.tv *{box-sizing:border-box;margin:0}
+.tv-top{display:flex;align-items:baseline;gap:1.2vw;font-size:2.4vw;letter-spacing:-.02em}
+.tv-top b{font-weight:800}
+.tv-top span{opacity:.75;font-weight:600}
+.tv-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 28vw;gap:3.4vw;align-items:center}
+.tv-list{min-width:0;display:flex;flex-direction:column;gap:4vh}
+.tv-lbl{display:inline-block;font-size:1.5vw;font-weight:800;text-transform:uppercase;letter-spacing:.08em;background:var(--acc);color:var(--on);padding:.5vw 1vw;border-radius:99px}
+.tv-now h1{font-size:8.6vw;line-height:.96;font-weight:800;letter-spacing:-.045em;margin-top:1.6vh;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tv-now p{font-size:3vw;font-weight:600;opacity:.85;margin-top:1.2vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tv-next ol{list-style:none;padding:0;display:grid;gap:1.3vh;margin-top:1.6vh}
+.tv-next li{display:flex;align-items:center;gap:1.4vw;font-size:2.5vw}
+.tv-next i{font-style:normal;flex:none;width:3.4vw;height:3.4vw;border-radius:50%;display:grid;place-items:center;font-size:1.7vw;font-weight:800;background:color-mix(in srgb,currentColor 14%,transparent)}
+.tv-next li span{display:flex;align-items:baseline;gap:1.2vw;min-width:0}
+.tv-next b{font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+.tv-next small{font-size:1.9vw;font-weight:600;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tv-more{font-size:1.7vw;font-weight:600;opacity:.7;margin-top:1.4vh}
+.tv-paused{font-size:1.9vw;font-weight:700;opacity:.85}
+.tv-wait h1{font-size:7vw;line-height:1;font-weight:800;letter-spacing:-.04em}
+.tv-wait p{font-size:2.6vw;font-weight:600;opacity:.8;margin-top:2vh;max-width:22em}
+.tv-scan{background:var(--acc);color:var(--on);border-radius:2.2vw;padding:2.2vw;display:flex;flex-direction:column;align-items:center;gap:1.4vh;text-align:center}
+.tv-scan h2{font-size:3vw;line-height:1;font-weight:800;letter-spacing:-.03em}
+.tv-qr{width:100%;background:#fff;border-radius:1.4vw;padding:1.3vw}
+.tv-qr svg{display:block;width:100%;height:auto}
+.tv-scan p{font-size:1.7vw;font-weight:700}
+.tv-scan code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:1.35vw;font-weight:600;overflow-wrap:anywhere}
+.tv-foot{font-size:1.1vw;font-weight:600;opacity:.6;text-align:right;padding-top:1vh}
+/* a phone or tablet held upright: stack it */
+@media (max-aspect-ratio:1/1){.tv-main{grid-template-columns:1fr;align-content:center;gap:4vh}.tv-scan{width:62vw;margin:0 auto}.tv-top{font-size:5vw}.tv-now h1{font-size:13vw}.tv-now p{font-size:5vw}.tv-next li{font-size:4.6vw}.tv-next i{width:7vw;height:7vw;font-size:3.4vw}.tv-next small{font-size:3.6vw}.tv-lbl{font-size:3vw;padding:1vw 2vw}.tv-scan h2{font-size:6vw}.tv-scan p{font-size:3.4vw}.tv-scan code{font-size:2.8vw}.tv-wait h1{font-size:11vw}.tv-wait p{font-size:4.6vw}.tv-foot{font-size:2.4vw}.tv-more,.tv-paused{font-size:3.4vw}}
+
+.mascot{display:block;line-height:0}.mascot svg{display:block;width:100%;height:auto}
+.tv-mascot{width:9vw;margin:0 auto -.6vw}
+
+.tv-win{animation:tv-win .9s cubic-bezier(.2,.8,.2,1) both}
+.tv-win h1{font-size:13vw;line-height:.95;font-weight:800;letter-spacing:-.045em;margin-top:2vh;color:var(--acc)}
+.tv-win p{font-size:3vw;font-weight:600;margin-top:2.4vh}
+@keyframes tv-win{from{transform:scale(.8);opacity:0}}
+@media (prefers-reduced-motion:reduce){.tv-win{animation:none}}

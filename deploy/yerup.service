@@ -1,0 +1,22 @@
+# Runs Yer Up as a system service, the same way Probari was run on this server.
+# Install:  cp /opt/yerup/deploy/yerup.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now yerup
+# Logs:     journalctl -u yerup -n 50 --no-pager
+[Unit]
+Description=Yer Up web (Node)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+User=ian
+WorkingDirectory=/opt/yerup
+EnvironmentFile=/opt/yerup/.env
+ExecStart=/usr/bin/node /opt/yerup/dist/server.js
+Restart=always
+RestartSec=3
+# It needs no extra powers, and gets its own private /tmp.
+NoNewPrivileges=true
+PrivateTmp=true
+# One copy only: live updates and the per-account queue are held in memory.
+
+[Install]
+WantedBy=multi-user.target

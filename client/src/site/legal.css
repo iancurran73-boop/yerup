@@ -1,0 +1,21 @@
+body{margin:0;background:#e3e2df}
+.legal{min-height:100vh;color:#1a1918;font-family:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:17px;line-height:1.55;-webkit-font-smoothing:antialiased}
+.legal header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;max-width:1040px;margin:0 auto;padding:22px 24px}
+.legal .brand{display:inline-flex;align-items:center;gap:10px;font-size:20px;font-weight:500;letter-spacing:-.03em;color:inherit;text-decoration:none}
+.legal .brand svg{width:26px;height:26px}
+.legal nav{display:flex;gap:6px;flex-wrap:wrap}
+.legal nav a{padding:10px 14px;border-radius:22px;color:#5f5b57;text-decoration:none;font-size:15px}
+.legal nav a:hover{color:#1a1918}
+.legal nav a[aria-current]{background:#f2ede6;color:#1a1918}
+.legal a:focus-visible{outline:2px solid #d43a1f;outline-offset:2px}
+.legal main{max-width:720px;margin:12px auto 0;padding:44px 40px 48px;background:#f2ede6;border-radius:28px}
+.legal h1{font-size:clamp(40px,7vw,64px);line-height:1;letter-spacing:-.05em;font-weight:500;margin:0 0 20px}
+.legal h2{font-size:24px;letter-spacing:-.03em;font-weight:500;margin:40px 0 10px}
+.legal p{margin:0 0 14px}
+.legal .lead{font-size:19px;color:#4c4945}
+.legal ul{margin:0 0 14px;padding-left:22px}
+.legal li{margin-bottom:8px}
+.legal main a{color:#b5321a}
+.legal .small{margin-top:36px;font-size:14px;color:#5f5b57}
+.legal footer{max-width:1040px;margin:0 auto;padding:28px 24px 40px;font-size:14px;color:#5f5b57}
+@media (max-width:640px){.legal{font-size:16px}.legal main{margin:8px 10px 0;padding:30px 22px 34px;border-radius:22px}}

@@ -1,0 +1,450 @@
+// End-to-end API check. Start the server first:  PGLITE_DIR=memory PORT=3999 ADMIN_EMAILS=boss@example.com npx tsx server/index.ts
+export {};
+const B = process.env.BASE || 'http://127.0.0.1:3999';
+let pass = 0, fail = 0;
+const ok = (c: any, m: string) => { if (c) pass++; else { fail++; console.log('  FAIL:', m); } };
+function client() {
+  let cookie = '';
+  const call = async (method: string, path: string, body?: any, headers: any = {}) => {
+    const r = await fetch(B + path, { method, redirect: 'manual', headers: { 'content-type': 'application/json', cookie, ...headers }, body: body ? JSON.stringify(body) : undefined });
+    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    let j: any = null; try { j = await r.json(); } catch {}
+    return { s: r.status, j, loc: r.headers.get('location') };
+  };
+  return { get: (p: string, h?: any) => call('GET', p, undefined, h), post: (p: string, b?: any, h?: any) => call('POST', p, b || {}, h), patch: (p: string, b: any) => call('PATCH', p, b), del: (p: string) => call('DELETE', p) };
+}
+const tok = (n: string) => ({ 'x-singer': ('singer-token-' + n).padEnd(24, 'x') });
+async function signIn(c: any, path: string, body: any) { const r = await c.post(path, body); const v = await c.post('/api/auth/complete', { token: new URL(r.j.devLink).hash.slice(3) }); return { ...v, loc: v.j?.to }; }
+
+(async () => {
+  const kaz = client(), anon = client();
+  ok((await anon.get('/api/portal/me')).s === 401, 'portal needs sign-in');
+  const v = await signIn(kaz, '/api/signup', { email: 'kaz@example.com', name: 'Karaoke with Kaz', kind: 'presenter', town: 'Newcastle', host: 'Kaz' });
+  ok(v.s === 200 && v.loc === '/portal', 'sign-up link signs in');
+  let me = (await kaz.get('/api/portal/me')).j;
+  ok(me.account.slug === 'karaoke-with-kaz' && me.standing.key === 'trial' && !('stripe_customer' in me.account), 'account created on free month, no stripe ids leaked');
+  ok(me.account.early_bird === true, 'an account opened during the early bird offer is marked, so its price can be kept');
+  ok((await anon.post('/api/signup', { email: 'x@example.com', name: 'Admin', kind: 'pub' })).j.ok && (await anon.get('/api/p/admin-2')).s === 200, 'reserved name gets a different address');
+  const g = (await kaz.post('/api/portal/gigs', { day: 'Fri', venue: 'The Lantern & Lark', town: 'Newcastle', ends: '11pm' })).j.gig;
+  ok((await anon.post('/api/p/karaoke-with-kaz/requests', { name: 'Ian', title: 'Angels' }, tok('a'))).s === 409, 'no requests before the night opens');
+  await kaz.post('/api/portal/night/open', { gigId: g.id });
+  const page = (await anon.get('/api/p/karaoke-with-kaz')).j;
+  ok(page.open && page.venue === 'The Lantern & Lark' && page.hasList === false, 'public page shows tonight');
+  ok((await anon.post('/api/p/karaoke-with-kaz/requests', { name: 'Ian', title: 'Angels' })).s === 400, 'singer id needed');
+
+  // live updates
+  let events = 0; const ac = new AbortController();
+  fetch(B + '/api/p/karaoke-with-kaz/events', { signal: ac.signal }).then(async (r) => { const rd = r.body!.getReader(); for (;;) { const { value, done } = await rd.read(); if (done) break; if (new TextDecoder().decode(value).includes('event: changed')) events++; } }).catch(() => {});
+  await new Promise((r) => setTimeout(r, 200));
+
+  const ask = async (n: string, name: string, title: string, extra: any = {}) => anon.post('/api/p/karaoke-with-kaz/requests', { name, title, artist: 'Someone', ...extra }, tok(n));
+  const desk = async () => (await kaz.get('/api/portal/desk')).j;
+  const acceptWho = async (who: string) => { const d = await desk(); const r = d.pending.find((p: any) => p.who === who); return kaz.post(`/api/portal/requests/${r.id}/accept`); };
+  await ask('a', 'Dani', 'Valerie'); await ask('b', 'Priya', 'Dancing Queen', { duet: 'Sam', keyChange: -2 }); await ask('c', 'Tom', 'Wonderwall');
+  let d = await desk();
+  ok(d.pending.length === 3 && d.pending[1].duet === 'Sam' && d.pending[1].keyChange === -2, 'requests wait on the desk with duet and key change');
+  ok((await anon.get('/api/p/karaoke-with-kaz/state', tok('z'))).j.queue.length === 0, 'names stay off the public list until accepted');
+  await acceptWho('Dani'); await acceptWho('Priya'); await acceptWho('Tom');
+  await ask('b', 'Priya', '9 to 5'); await acceptWho('Priya');
+  await ask('d', 'Ian', 'Angels'); await acceptWho('Ian');
+  d = await desk();
+  ok(d.queue.map((r: any) => r.who).join(',') === 'Dani,Priya,Tom,Ian,Priya' && d.queue[4].turn === 2 && d.queue[0].singing, 'fair rotation puts a new singer ahead of a second song: ' + d.queue.map((r: any) => r.who).join(','));
+  let st = (await anon.get('/api/p/karaoke-with-kaz/state', tok('d'))).j;
+  ok(st.mine[0].place === 4 && /4th in the list/.test(st.mine[0].message) && st.queue[1].who === 'Priya and Sam', 'singer sees their place: ' + st.mine[0].message);
+  ok((await ask('b', 'Priya', 'Third song')).s === 409, 'cap of 2 live requests per phone');
+  await ask('e', 'Rob', 'Blaydon Races'); d = await desk();
+  await kaz.post(`/api/portal/requests/${d.pending[0].id}/decline`, { why: 'none' });
+  st = (await anon.get('/api/p/karaoke-with-kaz/state', tok('e'))).j;
+  ok(st.mine[0].status === 'declined' && st.mine[0].message === "Sorry, Kaz doesn't have that one. Pick another?", 'decline message: ' + st.mine[0].message);
+  ok((await kaz.post(`/api/portal/requests/${d.pending[0].id}/accept`)).s === 404, 'cannot accept after declining');
+  const ian = (await desk()).queue[3];
+  await kaz.post(`/api/portal/requests/${ian.id}/move`, { dir: -1 });
+  ok((await desk()).queue.map((r: any) => r.who).join(',') === 'Dani,Priya,Ian,Tom,Priya', 'move up');
+  await kaz.post('/api/portal/next');
+  d = await desk(); ok(d.queue[0].who === 'Priya' && d.queue[0].singing && d.queue.length === 4, 'call next');
+  st = (await anon.get('/api/p/karaoke-with-kaz/state', tok('d'))).j; ok(/next/.test(st.mine[0].message), 'next message: ' + st.mine[0].message);
+  ok((await anon.post(`/api/p/karaoke-with-kaz/requests/${st.mine[0].id}/cancel`, {}, tok('e'))).s === 404, 'cannot cancel someone else\'s request');
+  ok((await anon.post(`/api/p/karaoke-with-kaz/requests/${st.mine[0].id}/cancel`, {}, tok('d'))).s === 200, 'cancel own request');
+  await kaz.post('/api/portal/requests', { who: 'Walk-up Wendy', title: 'Jolene' });
+  d = await desk(); ok(d.queue.some((r: any) => r.who === 'Walk-up Wendy'), 'walk-up added by the host');
+  ok((await ask('f', 'A <script>', 'x<b>y')).s === 200 && (await desk()).pending[0].who === 'A script', 'angle brackets stripped');
+  ok((await ask('g', 'Fuckwit', 'Song')).s === 400, 'rude names refused');
+  d = await desk(); await kaz.post(`/api/portal/singers/${d.pending[0].singerId}/block`);
+  ok((await ask('f', 'Again', 'Song')).s === 403, 'blocked phone refused');
+
+  // song list
+  const songs = [['Red Red Wine', 'UB40'], ['Angels', 'Robbie Williams'], ['angels', 'robbie williams'], ['Mr. Brightside', 'The Killers']];
+  await kaz.post('/api/portal/songs/import', { first: true, mode: 'replace', songs: songs.slice(0, 2) });
+  const imp = (await kaz.post('/api/portal/songs/import', { mode: 'replace', songs: songs.slice(2), last: true, source: 'database.xml', format: 'VirtualDJ database', files: 4 })).j;
+  ok(imp.total === 3, 'import drops duplicates: ' + imp.total);
+  const found = (await anon.get('/api/p/karaoke-with-kaz/songs?q=red%20red')).j.songs;
+  ok(found.length === 1 && found[0].artist === 'UB40', 'search the song list');
+  ok((await anon.get('/api/p/karaoke-with-kaz/songs?q=%25')).j.songs.length === 0, 'wildcards in a search are treated as text');
+  await kaz.patch('/api/portal/settings', { autoAccept: true, maxLive: 9, colour: 'red', msgNo: 'Nope, {host} {why}.' });
+  me = (await kaz.get('/api/portal/me')).j; ok(me.account.max_live === 5 && me.account.colour === '#FF7A5C' && me.songs.n === 3 && me.lastImport.source === 'database.xml', 'settings are checked');
+  await ask('h', 'Auto Annie', '', { songId: found[0].id });
+  d = await desk(); ok(d.queue.some((r: any) => r.who === 'Auto Annie' && r.title === 'Red Red Wine') && !d.pending.some((r: any) => r.who === 'Auto Annie'), 'a song on the list goes straight in');
+  await kaz.patch(`/api/portal/songs/${found[0].id}`, { enabled: false });
+  ok((await anon.get('/api/p/karaoke-with-kaz/songs?q=red')).j.songs.length === 0, 'a switched-off song is hidden');
+
+  // another account cannot touch this one
+  const dave = client(); await signIn(dave, '/api/signup', { email: 'dave@example.com', name: 'The Tin Whistle', kind: 'pub', town: 'Gateshead' });
+  d = await desk();
+  ok((await dave.post(`/api/portal/requests/${d.queue[1].id}/remove`)).s === 409 && (await dave.patch(`/api/portal/songs/${found[0].id}`, { enabled: true })).s === 200 && (await anon.get('/api/p/karaoke-with-kaz/songs?q=red')).j.songs.length === 0, 'accounts are walled off');
+  ok((await dave.get('/api/admin/accounts')).s === 403, 'admin is closed to subscribers');
+  await dave.post('/api/portal/night/open'); ok((await anon.get('/api/p/the-tin-whistle')).j.venue === 'The Tin Whistle', 'a pub is its own venue');
+
+  // admin
+  const boss = client(); const bv = await signIn(boss, '/api/auth/request', { email: 'boss@example.com' });
+  ok(bv.loc === '/admin', 'admin signs in');
+  ok((await anon.post('/api/auth/request', { email: 'nobody@example.com' })).j.devLink === undefined, 'unknown address gets no link');
+  let acc = (await boss.get('/api/admin/accounts')).j; const tin = acc.accounts.find((a: any) => a.slug === 'the-tin-whistle');
+  ok(acc.accounts.length === 3 && tin.tonight === 'The Tin Whistle' && !('stripe_customer' in tin), 'admin sees every account');
+  await boss.patch(`/api/admin/accounts/${tin.id}`, { status: 'suspended' });
+  ok((await anon.get('/api/p/the-tin-whistle')).j.running === false && (await anon.post('/api/p/the-tin-whistle/requests', { name: 'A', title: 'B' }, tok('q'))).s === 409, 'a suspended account takes no requests');
+  await boss.patch(`/api/admin/accounts/${tin.id}`, { status: 'active', branded: true, theme: { ground: '#102a43', ink: '#ffffff', display: 'Fraunces', sign: 'neon', pattern: 'url(evil)', radius: 999, tagline: 'Sing <b>loud</b>' } });
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+  const logo = (await boss.post(`/api/admin/accounts/${tin.id}/logo`, { dataUrl: png })).j;
+  ok((await boss.post(`/api/admin/accounts/${tin.id}/logo`, { dataUrl: 'data:image/svg+xml;base64,' + Buffer.from('<svg onload="x()"/>').toString('base64') })).s === 400, 'scripted SVG refused');
+  const tp = (await anon.get('/api/p/the-tin-whistle')).j;
+  ok(tp.branded && tp.theme.ground === '#102a43' && tp.theme.display === 'Fraunces' && tp.theme.pattern === 'none' && tp.theme.radius === 32 && tp.theme.tagline === 'Sing b loud /b' && tp.theme.logo === logo.logo, 'branded look is checked and published: ' + JSON.stringify(tp.theme));
+  ok((await fetch(B + logo.logo)).status === 200, 'logo is served as a file');
+  ok((await anon.get('/api/p/karaoke-with-kaz')).j.theme.ground === undefined, 'unbranded account has no theme');
+  await boss.post(`/api/admin/act/${tin.id}`); ok((await boss.get('/api/portal/me')).j.account.slug === 'the-tin-whistle', 'admin can open a portal for support');
+  await boss.post('/api/admin/act'); const act = (await boss.get('/api/admin/activity')).j;
+  ok(act.log.some((l: any) => l.action === 'opened portal') && act.nights.length === 2, 'support access is logged');
+
+  // ---- the seven later features (run while Kaz's night is still open) ----
+  // pub screen
+  const scr = (await anon.get('/api/p/karaoke-with-kaz/screen')).j;
+  ok(scr.open && Array.isArray(scr.queue) && scr.queue.length <= 6 && scr.queue[0]?.singing && scr.url.endsWith('/karaoke-with-kaz') && !('pending' in scr), 'the pub screen shows who is singing and who is next');
+  // dedications: kept for the host, filtered, never on the public list
+  await anon.post('/api/p/karaoke-with-kaz/requests', { name: 'Zed', title: 'Hey Jude', artist: 'The Beatles', note: 'For <b>Mam</b> on her birthday' }, tok('z'));
+  let dk = await desk(); const zed = dk.pending.find((r: any) => r.who === 'Zed');
+  ok(zed && zed.note.includes('on her birthday') && !zed.note.includes('<'), 'a dedication reaches the host, with no markup in it');
+  ok(!JSON.stringify((await anon.get('/api/p/karaoke-with-kaz/state', tok('z'))).j.queue).includes('birthday') && !JSON.stringify((await anon.get('/api/p/karaoke-with-kaz/screen')).j).includes('birthday'), 'a dedication is never shown publicly');
+  ok((await anon.post('/api/p/karaoke-with-kaz/requests', { name: 'Yan', title: 'Angels', note: 'you are all ' + 'w' + 'ankers' }, tok('y'))).s === 400, 'rude dedications are refused');
+  // alerts: a phone can only subscribe once it has a request in, and only with a real subscription
+  ok(typeof (await anon.get('/api/push/key')).j.key === 'string' && (await anon.get('/api/push/key')).j.key.length > 60, 'the alert key is served');
+  ok((await anon.post('/api/p/karaoke-with-kaz/push', { subscription: { endpoint: 'https://push.example.com/abc123456789', keys: { p256dh: 'k', auth: 'a' } } }, tok('nobody-yet'))).s === 409, 'no alerts before a request');
+  ok((await anon.post('/api/p/karaoke-with-kaz/push', { subscription: { endpoint: 'javascript:alert(1)', keys: { p256dh: 'k', auth: 'a' } } }, tok('z'))).s === 400, 'a bad alert address is refused');
+  ok((await anon.post('/api/p/karaoke-with-kaz/push', { subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc123456789', keys: { p256dh: 'k', auth: 'a' } } }, tok('z'))).s === 200, 'a phone with a request can ask for alerts');
+  // songs the host did not have
+  await kaz.post(`/api/portal/requests/${zed.id}/decline`, { why: 'none' });
+  await anon.post('/api/p/karaoke-with-kaz/requests', { name: 'Zed', title: 'hey jude', artist: 'the beatles' }, tok('z')); dk = await desk();
+  await kaz.post(`/api/portal/requests/${dk.pending.find((r: any) => r.who === 'Zed').id}/decline`, { why: 'none' });
+  let wanted = (await kaz.get('/api/portal/wanted')).j.wanted;
+  ok(wanted.length >= 1 && wanted.find((w: any) => w.title.toLowerCase() === 'hey jude')?.asks === 2 && !JSON.stringify(wanted).includes('Zed'), 'songs the host did not have are counted, with no names');
+  await kaz.del(`/api/portal/wanted/${wanted.find((w: any) => w.title.toLowerCase() === 'hey jude').id}`); ok(!(await kaz.get('/api/portal/wanted')).j.wanted.some((w: any) => w.title.toLowerCase() === 'hey jude'), 'a wanted song can be cleared');
+  ok((await dave.get('/api/portal/wanted')).j.wanted.length === 0, 'another account sees none of them');
+  await kaz.patch('/api/portal/settings', { dedications: false });
+  await anon.post('/api/p/karaoke-with-kaz/requests', { name: 'Quin', title: 'Yesterday', note: 'hello' }, tok('q')); dk = await desk();
+  ok(dk.pending.find((r: any) => r.who === 'Quin').note === '' && (await anon.get('/api/p/karaoke-with-kaz')).j.dedications === false, 'dedications can be switched off');
+  await kaz.post(`/api/portal/requests/${dk.pending.find((r: any) => r.who === 'Quin').id}/decline`, { why: 'tonight' }); await kaz.patch('/api/portal/settings', { dedications: true });
+  // film reminder and share card: on unless the host switches them off
+  ok((await anon.get('/api/p/karaoke-with-kaz')).j.sharing === true, 'the film reminder and share card are on to start with');
+  await kaz.patch('/api/portal/settings', { sharing: false }); ok((await anon.get('/api/p/karaoke-with-kaz')).j.sharing === false, 'the host can switch them off');
+  await kaz.patch('/api/portal/settings', { sharing: true });
+  // the cast: an account picks a character, or none
+  ok((await anon.get('/api/p/karaoke-with-kaz')).j.mascot === '', 'no mascot to start with');
+  await kaz.patch('/api/portal/settings', { mascot: 'clack' }); ok((await anon.get('/api/p/karaoke-with-kaz')).j.mascot === 'clack' && (await anon.get('/api/p/karaoke-with-kaz/screen')).j.mascot === 'clack', 'the chosen character is given to the singer page and the pub screen');
+  await kaz.patch('/api/portal/settings', { mascot: '<img src=x>' }); ok((await anon.get('/api/p/karaoke-with-kaz')).j.mascot === '', 'anything that is not a plain name clears it');
+  // staff logins
+  ok((await kaz.post('/api/portal/people', { email: 'nope' })).s === 400 && (await kaz.post('/api/portal/people', { email: 'dave@example.com' })).s === 409, 'staff need a fresh, real email address');
+  ok((await kaz.post('/api/portal/people', { email: 'Helper@Example.com' })).s === 200, 'a second person is added');
+  const helper = client(); await signIn(helper, '/api/auth/request', { email: 'helper@example.com' }); const hme = (await helper.get('/api/portal/me')).j;
+  ok(hme.account.slug === 'karaoke-with-kaz' && (await helper.get('/api/portal/desk')).j.night, 'the second person signs in to the same account and desk');
+  let people = (await kaz.get('/api/portal/people')).j.people; const hp = people.find((p: any) => p.email === 'helper@example.com'), me1 = people.find((p: any) => p.you);
+  ok(people.length === 2 && me1.email === 'kaz@example.com' && (await kaz.del(`/api/portal/people/${me1.id}`)).s === 400, 'you cannot remove yourself');
+  ok((await dave.del(`/api/portal/people/${hp.id}`)).s === 200 && (await kaz.get('/api/portal/people')).j.people.length === 2, 'another account cannot remove your people');
+  await kaz.del(`/api/portal/people/${hp.id}`); ok((await helper.get('/api/portal/me')).s === 401 && (await kaz.get('/api/portal/people')).j.people.length === 1, 'a removed person is signed out at once');
+  // refer a pub
+  const refd = client(); await signIn(refd, '/api/signup', { email: 'ref@example.com', name: 'The Referred Arms', kind: 'pub', ref: 'karaoke-with-kaz' });
+  const km = (await kaz.get('/api/portal/me')).j;
+  ok(km.referral.link.endsWith('/signup?ref=karaoke-with-kaz') && km.referral.signedUp === 1 && km.referral.rewarded === 0, 'a sign-up through a link is counted for the referrer');
+
+  // poster design
+  await kaz.patch('/api/portal/settings', { poster: { headline: 'Sing <b>tonight</b> with us, everybody welcome', message: 'Fridays from 8', colour: 'red', layout: 'sideways', showUrl: false, extra: 'x' } });
+  let po = (await kaz.get('/api/portal/me')).j.account.poster;
+  ok(po.headline.length <= 28 && !po.headline.includes('<') && po.message === 'Fridays from 8' && po.colour === '' && po.layout === 'poster' && po.showUrl === false && !('extra' in po), 'poster design is tidied before it is kept');
+  await kaz.patch('/api/portal/settings', { poster: { colour: '#7BE0AD', layout: 'cards' } }); po = (await kaz.get('/api/portal/me')).j.account.poster;
+  ok(po.colour === '#7BE0AD' && po.layout === 'cards' && po.message === 'Fridays from 8', 'poster changes keep the rest of the design');
+
+  await kaz.patch('/api/portal/settings', { poster: { layout: 'mats' } }); const kme = (await kaz.get('/api/portal/me')).j;
+  ok(kme.account.poster.layout === 'mats' && kme.mats === null && Array.isArray(kme.orders) && kme.orders.length === 0, 'beer mat size is kept, and the paid offer is hidden until it is switched on');
+  ok((await kaz.post('/api/portal/billing/beermats')).s === 400, 'beer mats cannot be ordered while payments are off');
+  ok(Array.isArray((await boss.get('/api/admin/activity')).j.orders) && (await boss.patch('/api/admin/orders/999', { sent: true })).s === 404, 'the admin has an orders list');
+
+  // the admin sets accounts up
+  ok((await dave.post('/api/admin/accounts', { kind: 'pub', name: 'Sneaky', email: 's@example.com' })).s === 403, 'only the admin can add accounts');
+  const added = await boss.post('/api/admin/accounts', { kind: 'pub', name: 'The Free House', email: 'Free@Example.com', town: 'Gateshead', days: 30, notify: true });
+  ok(added.s === 200 && added.j.slug === 'the-free-house', 'admin adds an account');
+  ok((await boss.post('/api/admin/accounts', { kind: 'pub', name: 'Again', email: 'free@example.com', days: 30 })).s === 409, 'one account per email address');
+  ok((await boss.post('/api/admin/accounts', { kind: 'pub', name: 'X', email: 'not-an-email', days: 30 })).s === 400, 'a real email address is needed');
+  const fh = client(); const fv = await signIn(fh, '/api/auth/request', { email: 'free@example.com' }); const fme = (await fh.get('/api/portal/me')).j;
+  ok(fv.loc === '/portal' && fme.account.slug === 'the-free-house' && fme.standing.ok && fme.standing.label === 'Free access' && fme.account.trial_ends_at, 'the new subscriber signs in to free access with an end date');
+  const forever = await boss.post('/api/admin/accounts', { kind: 'presenter', name: 'Forever Free', email: 'ff@example.com', days: 0 });
+  let all = (await boss.get('/api/admin/accounts')).j.accounts; const ff = all.find((x: any) => x.id === forever.j.id), fhRow = all.find((x: any) => x.slug === 'the-free-house');
+  ok(ff.trial_ends_at === null && ff.standing.ok && ff.kind === 'presenter', 'free access can have no end date');
+  await boss.patch(`/api/admin/accounts/${fhRow.id}`, { noEnd: true }); all = (await boss.get('/api/admin/accounts')).j.accounts;
+  ok(all.find((x: any) => x.id === fhRow.id).trial_ends_at === null, 'an end date can be removed');
+  ok((await boss.get('/api/admin/activity')).j.log.some((l: any) => l.action === 'account added'), 'adding an account is logged');
+
+  // end of night
+  await new Promise((r) => setTimeout(r, 200)); ac.abort(); ok(events > 10, 'live updates arrived: ' + events);
+  await kaz.post('/api/portal/night/end');
+  ok((await desk()).night === null && (await anon.get('/api/p/karaoke-with-kaz/state', tok('d'))).j.mine.length === 0 && (await anon.get('/api/p/karaoke-with-kaz')).j.open === false, 'ending the night clears the list');
+  const past = (await kaz.get('/api/portal/nights')).j.nights;
+  ok(past.length >= 1 && past[0].report && past[0].report.requests > 5 && past[0].report.top.length > 0 && past[0].report.singers > 0 && !JSON.stringify(past[0].report).includes('Priya'), 'the night report has the numbers and song titles, and no singer names');
+  // trends: counted when the night ends, by song title, with no names
+  const tr = (await kaz.get('/api/portal/trends')).j, wk = tr.mine.week;
+  ok(wk.songs.length > 0 && wk.songs.length <= 10 && wk.songs[0].asks >= wk.songs[wk.songs.length - 1].asks && tr.mine.year.songs.length >= wk.songs.length, 'trends list the most asked-for songs, most first');
+  ok(wk.stats.singers > 0 && wk.stats.requests > 5 && wk.stats.nights >= 1 && wk.series.length === 7 && wk.series[6].singers === wk.stats.singers && tr.mine.night && tr.mine.night.stats.singers === wk.stats.singers, 'trends give the singer numbers for the period and for the last night');
+  ok(wk.artists.length > 0 && wk.artists.every((r: any) => r.artist && r.asks > 0), 'trends list the most asked-for artists');
+  ok(!/Priya|Dani|Zed|Quin/.test(JSON.stringify(tr)), 'trends hold no singer names');
+  ok(tr.all.week === null && tr.all.year === null, 'the all-venues list stays hidden until three accounts have nights');
+  ok(JSON.stringify((await dave.get('/api/portal/trends')).j.mine.year.songs) !== JSON.stringify(tr.mine.year.songs), 'another account does not see these counts as its own');
+  const atr = (await boss.get('/api/admin/trends')).j;
+  ok(atr.top.week.length > 0 && atr.artists.week.length > 0 && atr.venues.week >= 1 && (await kaz.get('/api/admin/trends')).s === 403, 'the admin sees the top songs across accounts, and only the admin');
+  // a full night: with a finish time, the list closes once the singers already in will reach it
+  const hm = (ms: number) => new Date(Date.now() + ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/London' });
+  await kaz.patch('/api/portal/settings', { songMins: 10, bufferMins: 0 });
+  const openRes = await kaz.post('/api/portal/night/open', { venue: 'The Ship', starts: hm(0), ends: hm(22 * 60000) });
+  ok(openRes.j.night.ends_at && openRes.j.night.starts_at && new Date(openRes.j.night.ends_at).getTime() > Date.now() + 20 * 60000 && new Date(openRes.j.night.ends_at).getTime() < Date.now() + 23 * 60000, 'the finish time given when opening is kept as a moment in UK time');
+  let cap = (await desk()).capacity; ok(cap.known && cap.slots === 2 && cap.room === 2 && !cap.full && (await anon.get('/api/p/karaoke-with-kaz')).j.full === false, 'about twenty minutes at ten a song is room for two');
+  ok((await anon.post('/api/p/karaoke-with-kaz/requests', { name: 'Una', title: 'Jolene' }, tok('f1'))).s === 200 && (await anon.post('/api/p/karaoke-with-kaz/requests', { name: 'Vik', title: 'Creep' }, tok('f2'))).s === 200, 'the first two get in');
+  const pg = (await anon.get('/api/p/karaoke-with-kaz')).j, late = await anon.post('/api/p/karaoke-with-kaz/requests', { name: 'Wes', title: 'Wonderwall' }, tok('f3'));
+  ok(pg.full === true && /enough singers/.test(pg.fullMessage) && late.s === 409 && /enough singers/.test(late.j.error) && (await anon.get('/api/p/karaoke-with-kaz/screen')).j.full === true, 'once the list will reach the finish, the next singer is told it is full');
+  ok((await desk()).capacity.full && (await desk()).pending.length === 2 && (await anon.get('/api/p/karaoke-with-kaz/state', tok('f1'))).j.mine.length === 1, 'those already in keep their place');
+  await kaz.post('/api/portal/night/more', { more: true });
+  ok((await anon.get('/api/p/karaoke-with-kaz')).j.full === false && (await anon.post('/api/p/karaoke-with-kaz/requests', { name: 'Wes', title: 'Wonderwall' }, tok('f3'))).s === 200, 'the host can let more in');
+  await kaz.post('/api/portal/night/more', { more: false }); ok((await anon.get('/api/p/karaoke-with-kaz')).j.full === true, 'and can go back to closing when full');
+  await kaz.patch('/api/portal/settings', { songMins: 2, msgFull: 'Full up tonight, pet.' }); cap = (await desk()).capacity;
+  ok(cap.slots >= 10 && !cap.full && (await anon.get('/api/p/karaoke-with-kaz')).j.full === false, 'shorter songs make more room');
+  await kaz.patch('/api/portal/settings', { songMins: 10, bufferMins: 15 }); ok((await desk()).capacity.slots === 3, 'letting the show run fifteen minutes over makes room for one more');
+  ok((await anon.get('/api/p/karaoke-with-kaz')).j.fullMessage === 'Full up tonight, pet.', 'the full message is the host\'s own');
+  await kaz.patch('/api/portal/settings', { autoFull: false }); ok((await anon.get('/api/p/karaoke-with-kaz')).j.full === false && (await desk()).capacity.reached === true, 'closing when full can be switched off');
+  await kaz.patch('/api/portal/settings', { autoFull: true, songMins: 4, bufferMins: 5 }); await kaz.post('/api/portal/night/end');
+  const noTimes = await kaz.post('/api/portal/night/open', { venue: 'The Ship' }); ok(noTimes.j.night.ends_at === null && (await desk()).capacity.known === false && (await anon.get('/api/p/karaoke-with-kaz')).j.full === false, 'with no finish time the list never closes by itself');
+  await kaz.post('/api/portal/night/end');
+  // a practice night, the same song twice, and one step back
+  await kaz.post('/api/portal/night/open', { practice: true });
+  let pd = await desk(); ok(pd.night.practice === true && pd.night.venue === 'Practice night' && !('undo' in pd.night), 'a practice night opens, and the undo store is not sent to the browser');
+  for (let i = 0; i < 11; i++) await kaz.post('/api/portal/practice/request');
+  pd = await desk(); ok(pd.pending.length === 11, 'pretend singers ask for songs');
+  for (const r of pd.pending.slice(0, 3)) await kaz.post(`/api/portal/requests/${r.id}/accept`);
+  const sofia = async () => (await desk()).pending.find((r: any) => r.who === 'Sofia');
+  ok((await sofia()).same === 'Dani has this in the list', 'a song already in the list is flagged on the new request');
+  await kaz.post('/api/portal/next'); pd = await desk();
+  ok(pd.queue[0].who === 'Priya' && pd.undo && /Dani/.test(pd.undo.label) && pd.undo.secs > 50, 'calling the next singer offers an undo for a minute');
+  ok((await sofia()).same === 'Already sung tonight by Dani', 'a song already sung tonight is flagged');
+  const un = await kaz.post('/api/portal/undo'); pd = await desk();
+  ok(un.s === 200 && pd.queue[0].who === 'Dani' && pd.queue[0].singing && pd.queue[1].who === 'Priya' && !pd.queue[1].singing && !pd.undo, 'undo puts the singer back at the mic and the next one back in the list');
+  ok((await kaz.post('/api/portal/undo')).s === 409, 'there is nothing to undo twice');
+  const aisha = pd.pending.find((r: any) => r.who === 'Aisha');
+  await kaz.post(`/api/portal/requests/${aisha.id}/decline`, { why: 'none' }); pd = await desk();
+  ok(pd.night.declined === 1 && !pd.pending.find((r: any) => r.who === 'Aisha'), 'a decline is counted');
+  await kaz.post('/api/portal/undo'); pd = await desk();
+  ok(pd.night.declined === 0 && !!pd.pending.find((r: any) => r.who === 'Aisha'), 'undoing a decline puts the request back and takes it off the count');
+  ok(!JSON.stringify((await kaz.get('/api/portal/wanted')).j).includes('Rolling in the Deep'), 'a practice decline does not go on the wanted list');
+  await kaz.post(`/api/portal/requests/${pd.queue[0].id}/remove`); pd = await desk();
+  ok(pd.queue[0].who === 'Priya' && pd.queue[0].singing, 'removing the singer at the mic calls the next one');
+  await kaz.post('/api/portal/undo'); pd = await desk();
+  ok(pd.queue[0].who === 'Dani' && pd.queue[0].singing && pd.queue[1].who === 'Priya' && !pd.queue[1].singing, 'undoing a removal restores both');
+  const pastBefore = (await kaz.get('/api/portal/nights')).j.nights.length, trendBefore = JSON.stringify((await kaz.get('/api/portal/trends')).j.night || null);
+  await kaz.post('/api/portal/next'); await kaz.post('/api/portal/night/end');
+  ok((await kaz.get('/api/portal/nights')).j.nights.length === pastBefore && (await desk()).night === null, 'a practice night leaves no past night behind');
+  ok(JSON.stringify((await kaz.get('/api/portal/trends')).j.night || null) === trendBefore, 'and adds nothing to Trends');
+  await kaz.post('/api/portal/night/open', { venue: 'The Ship' });
+  ok((await kaz.post('/api/portal/practice/request')).s === 409, 'no pretend singers on a real night');
+  await kaz.post('/api/portal/night/end');
+  // a disco night: songs to play, no singing, no place in a list
+  await kaz.patch('/api/portal/settings', { autoFull: false });
+  await kaz.post('/api/portal/night/open', { venue: 'The Ship', mode: 'disco' });
+  ok((await anon.get('/api/p/karaoke-with-kaz')).j.mode === 'disco', 'the guest page knows it is a disco night');
+  const dj1 = await anon.post('/api/p/karaoke-with-kaz/requests', { name: 'Mel', title: 'Dancing Queen', artist: 'ABBA', duet: 'Sam', keyChange: 2, note: 'For Lauren, 30 today' }, tok('d1'));
+  const dj2 = await anon.post('/api/p/karaoke-with-kaz/requests', { name: 'Owen', title: 'Mr Brightside' }, tok('d2'));
+  let dd = await desk(); const melReq = dd.pending.find((r: any) => r.who === 'Mel');
+  ok(dj1.s === 200 && dj2.s === 200 && melReq.play === true && melReq.duet === '' && melReq.keyChange === 0 && melReq.note === 'For Lauren, 30 today', 'a disco request is a song to play: no duet or key, and the dedication reaches the DJ');
+  const mineOf = async (t: string) => (await anon.get('/api/p/karaoke-with-kaz/state', tok(t))).j.mine[0];
+  await kaz.post(`/api/portal/requests/${melReq.id}/accept`); await kaz.post(`/api/portal/requests/${dd.pending.find((r: any) => r.who === 'Owen').id}/accept`);
+  dd = await desk(); let m1 = await mineOf('d1');
+  ok(dd.queue.length === 0 && dd.plays.length === 2 && dd.plays[0].title === 'Dancing Queen' && m1.status === 'coming' && m1.place === 0 && /coming up/.test(m1.message), 'accepted disco requests go on the list to play, and the guest sees it is coming up with no numbered place');
+  ok((await kaz.post('/api/portal/next')).s === 200 && (await desk()).plays.length === 2, 'calling the next singer does not touch songs to play');
+  await kaz.post(`/api/portal/requests/${dd.plays[1].id}/played`); dd = await desk(); const m2 = await mineOf('d2');
+  ok(dd.plays.length === 1 && dd.playing.title === 'Mr Brightside' && m2.status === 'playing' && /Playing now/.test(m2.message), 'the DJ can play them in any order, and the guest is told it is on now');
+  const tvd = (await anon.get('/api/p/karaoke-with-kaz/screen')).j;
+  ok(tvd.mode === 'disco' && tvd.playing.title === 'Mr Brightside' && tvd.coming.length === 1 && tvd.coming[0].who === 'Mel' && !JSON.stringify(tvd).includes('Lauren'), 'the pub screen shows what is playing and coming up, and never the dedication');
+  await kaz.post('/api/portal/undo'); ok((await desk()).plays.length === 2 && (await mineOf('d2')).status === 'coming', 'marking as playing can be undone');
+  ok((await kaz.post(`/api/portal/requests/${dd.plays[0].id}/move`, { dir: 1 })).s === 200 && (await desk()).plays[0].title === 'Dancing Queen', 'moving does nothing to a song to play');
+  await kaz.post('/api/portal/night/end');
+  // a mixed night: the guest chooses to sing it or just have it played
+  await kaz.post('/api/portal/night/open', { venue: 'The Ship', mode: 'mixed' });
+  await anon.post('/api/p/karaoke-with-kaz/requests', { name: 'Nat', title: 'I Will Survive', play: false }, tok('m1'));
+  await anon.post('/api/p/karaoke-with-kaz/requests', { name: 'Gaz', title: 'Sex on Fire', play: true }, tok('m2'));
+  dd = await desk(); for (const r of dd.pending) await kaz.post(`/api/portal/requests/${r.id}/accept`); dd = await desk();
+  ok(dd.queue.length === 1 && dd.queue[0].who === 'Nat' && dd.queue[0].singing && dd.plays.length === 1 && dd.plays[0].who === 'Gaz', 'on a mixed night singers go to the singer list and plays to the list to play');
+  ok((await mineOf('m1')).status === 'singing' && (await mineOf('m2')).status === 'coming', 'and each guest sees the right thing');
+  await kaz.post('/api/portal/night/end');
+  await kaz.post('/api/portal/night/open', { venue: 'The Ship' });
+  await anon.post('/api/p/karaoke-with-kaz/requests', { name: 'Gaz', title: 'Sex on Fire', play: true }, tok('k1'));
+  ok((await desk()).pending[0].play === false, 'a karaoke night ignores "just play it"');
+  await kaz.post('/api/portal/night/end'); await kaz.patch('/api/portal/settings', { autoFull: true });
+  // the free prize draw: one entry for everyone who has sung, drawn by the host
+  await kaz.post('/api/portal/night/open', { venue: 'The Ship' });
+  ok((await kaz.post('/api/portal/draw')).s === 409 && (await desk()).draw === null && (await anon.get('/api/p/karaoke-with-kaz')).j.draw === null, 'no draw until it is switched on');
+  await kaz.patch('/api/portal/settings', { drawOn: true, drawPrize: 'A £20 bar tab', autoFull: false, maxLive: 2 });
+  ok((await anon.get('/api/p/karaoke-with-kaz')).j.draw.prize === 'A £20 bar tab', 'singers are told about the draw and the prize');
+  ok((await kaz.post('/api/portal/draw')).s === 409, 'nobody to draw before anyone has sung');
+  for (const [nm, t, tk] of [['Dani', 'Valerie', 'w1'], ['Dani', 'Angels', 'w1'], ['Priya', 'Jolene', 'w2']]) await anon.post('/api/p/karaoke-with-kaz/requests', { name: nm, title: t }, tok(tk));
+  for (const r of (await desk()).pending) await kaz.post(`/api/portal/requests/${r.id}/accept`);
+  for (let i = 0; i < 3; i++) await kaz.post('/api/portal/next');
+  let dw = (await desk()).draw; ok(dw.entries === 3 && dw.people === 2 && dw.left === 2 && dw.winner === '', 'every song sung is an entry: two songs, two chances');
+  const w1 = await kaz.post('/api/portal/draw'); dw = (await desk()).draw;
+  ok(w1.s === 200 && ['Dani', 'Priya'].includes(w1.j.winner) && dw.winner === w1.j.winner && dw.left === 1, 'the host draws a winner');
+  const wonTok = w1.j.winner === 'Dani' ? 'w1' : 'w2', lostTok = wonTok === 'w1' ? 'w2' : 'w1';
+  ok((await anon.get('/api/p/karaoke-with-kaz/state', tok(wonTok))).j.won === true && (await anon.get('/api/p/karaoke-with-kaz/state', tok(lostTok))).j.won === false, 'only the winner\'s phone says they won');
+  ok((await anon.get('/api/p/karaoke-with-kaz/screen')).j.draw.winner === w1.j.winner, 'the pub screen shows the winner');
+  const w2 = await kaz.post('/api/portal/draw'); ok(w2.s === 200 && w2.j.winner !== w1.j.winner, 'drawing again picks someone who has not won');
+  ok((await kaz.post('/api/portal/draw')).s === 409, 'and stops when everyone has won');
+  // the bar's own terms
+  await kaz.patch('/api/portal/settings', { drawPer: 'person' }); ok((await desk()).draw.entries === 2, 'one entry each, if the bar prefers');
+  await kaz.patch('/api/portal/settings', { drawPer: 'song', drawCap: 2 });
+  await anon.post('/api/p/karaoke-with-kaz/requests', { name: 'Dani', title: 'Wonderwall' }, tok('w1')); await kaz.post(`/api/portal/requests/${(await desk()).pending[0].id}/accept`);
+  ok((await desk()).draw.entries === 3 && (await kaz.patch('/api/portal/settings', { drawCap: 0 })).s === 200 && (await desk()).draw.entries === 4, 'a limit on entries per person: three songs, two entries');
+  await kaz.patch('/api/portal/settings', { drawOnce: false }); ok((await desk()).draw.left === 2 && (await kaz.post('/api/portal/draw')).s === 200, 'winning twice in a night can be allowed');
+  await kaz.patch('/api/portal/settings', { drawWhen: '10:30pm' }); const drawPg = (await anon.get('/api/p/karaoke-with-kaz')).j.draw;
+  ok(drawPg.when === '10:30pm' && drawPg.per === 'song', 'the draw time is shown to singers');
+  await kaz.patch('/api/portal/settings', { drawShow: false });
+  ok((await anon.get('/api/p/karaoke-with-kaz')).j.draw === null && (await anon.get('/api/p/karaoke-with-kaz/screen')).j.draw.show === false && (await desk()).draw.entries === 4, 'the draw can be kept a surprise: nothing on phones or the screen, still there on the desk');
+  await kaz.patch('/api/portal/settings', { drawShow: true, drawOnce: true, drawWhen: '', drawPer: 'song', drawCap: 0 });
+  ok((await anon.post('/api/portal/draw')).s === 401, 'only the host can draw');
+  ok((await kaz.patch('/api/portal/settings', { drawPrize: 'shit prize' })).s === 400, 'a rude prize is refused');
+  await kaz.post('/api/portal/night/end'); await kaz.patch('/api/portal/settings', { drawOn: false, drawPrize: '', autoFull: true, maxLive: 2 });
+  // the admin can hand a host a one-use sign-in link when the email has not arrived
+  const kazId = (await boss.get('/api/admin/accounts')).j.accounts.find((a: any) => a.slug === 'karaoke-with-kaz').id;
+  const el = await boss.post(`/api/admin/accounts/${kazId}/link`);
+  const spare = client(); const sv = await spare.post('/api/auth/complete', { token: new URL(el.j.link).hash.slice(3) });
+  ok(el.s === 200 && el.j.email === 'kaz@example.com' && sv.s === 200 && (await spare.get('/api/portal/me')).j.account.slug === 'karaoke-with-kaz', 'an admin sign-in link signs the owner in');
+  ok((await client().post('/api/auth/complete', { token: new URL(el.j.link).hash.slice(3) })).s !== 200, 'and it works once');
+  ok((await kaz.post(`/api/admin/accounts/${kazId}/link`)).s === 403, 'a host cannot make sign-in links');
+
+  // gameshow mode: the quiz
+  const QZ = '/api/p/karaoke-with-kaz/quiz', team = (n: string) => ({ 'x-singer': ('quiz-team-token-' + n).padEnd(24, 'x') });
+  const hostView = async () => (await kaz.get('/api/portal/game')).j, seen = async (h?: any) => (await anon.get(QZ, h)).j;
+  ok((await kaz.post('/api/portal/game/mode', { gameshow: true })).s === 403 && (await kaz.post('/api/portal/game/quiz', { cats: ['Music'] })).s === 403, 'gameshow mode and quizzes need Pro');
+  ok((await kaz.patch(`/api/admin/accounts/${kazId}`, { pro: true })).s === 403, 'a host cannot give themselves Pro');
+  await boss.patch(`/api/admin/accounts/${kazId}`, { pro: true });
+  let hv = await hostView();
+  ok(hv.pro === true && hv.cats.find((c: any) => c.name === 'Music')?.count >= 100, 'Pro shows the question bank by category');
+  ok((await anon.get('/api/p/karaoke-with-kaz')).j.gameshow === false, 'the QR code still opens requests until the host switches');
+  await kaz.post('/api/portal/game/mode', { gameshow: true });
+  ok((await anon.get('/api/p/karaoke-with-kaz')).j.gameshow === true && (await anon.get('/api/p/karaoke-with-kaz/screen')).j.gameshow === true && (await seen()).quiz === null, 'in gameshow mode the code and the screen open the quiz');
+  ok((await kaz.post('/api/portal/game/quiz', { cats: ['Nonsense'] })).s === 400 && (await kaz.post('/api/portal/game/quiz', { cats: ['Music'], rounds: 10, per: 15 })).s === 400, 'a quiz needs a real category and enough questions');
+  ok((await kaz.post('/api/portal/game/quiz', { cats: ['Music'], rounds: 2, per: 3, secs: 30 })).s === 200 && (await seen()).quiz.phase === 'lobby' && (await seen()).quiz.total === 6, 'a quiz is set up and waits in the lobby');
+  ok((await kaz.post('/api/portal/game/quiz', { cats: ['Music'] })).s === 409, 'one quiz at a time');
+  ok((await anon.post(QZ + '/join', { name: 'Quizzy Rascals' })).s === 400 && (await anon.post(QZ + '/join', { name: '' }, team('a'))).s === 400, 'a team needs an id and a name');
+  await anon.post(QZ + '/join', { name: 'Quizzy Rascals' }, team('a')); await anon.post(QZ + '/join', { name: 'The Gaffers' }, team('b'));
+  const twin = (await anon.post(QZ + '/join', { name: 'quizzy rascals' }, team('c'))).j;
+  ok(twin.name !== 'quizzy rascals' && (await seen()).quiz.teams === 3 && (await seen(team('a'))).me.name === 'Quizzy Rascals', 'teams join, and a copied name is told apart');
+  ok((await anon.post(QZ + '/answer', { pos: 0, choice: 0 }, team('a'))).s === 409, 'no answers before the first question');
+  const texts: string[] = [];
+  const play = async (last: boolean) => {
+    await kaz.post('/api/portal/game/quiz/next');
+    const h = (await hostView()).quiz, pubView = (await seen(team('a'))).quiz; texts.push(h.q.text + h.q.pic);
+    ok(h.phase === 'question' && typeof h.q.right === 'number' && !('right' in pubView.q) && pubView.q.opts.length === 4 && pubView.left > 0, `question ${h.pos + 1}: the room sees four options and a clock, only the host sees the answer`);
+    ok((await anon.post(QZ + '/answer', { pos: h.pos, choice: h.q.right }, team('a'))).s === 200 && (await anon.post(QZ + '/answer', { pos: h.pos, choice: (h.q.right + 1) % 4 }, team('b'))).s === 200, 'teams answer');
+    ok((await anon.post(QZ + '/answer', { pos: h.pos, choice: h.q.right }, team('b'))).s === 409 && (await anon.post(QZ + '/answer', { pos: h.pos, choice: 0 }, team('zz'))).s === 403 && (await anon.post(QZ + '/answer', { pos: h.pos + 1, choice: 0 }, team('c'))).s === 409, 'one answer a team, joined teams only, this question only');
+    await kaz.post('/api/portal/game/quiz/next');
+    const shut = await seen(team('a'));
+    ok(shut.quiz.phase === 'closed' && !('right' in shut.quiz.q) && !('ok' in shut.me) && shut.me.picked === h.q.right && (await anon.post(QZ + '/answer', { pos: h.pos, choice: 0 }, team('c'))).s === 409, 'closed: no late answers, and the answer stays hidden until the end');
+    if (last) return;
+  };
+  await play(false); await play(false); await play(false);
+  await kaz.post('/api/portal/game/quiz/next');
+  let sc = await seen(team('b'));
+  ok(sc.quiz.phase === 'scores' && sc.quiz.board[0].name === 'Quizzy Rascals' && sc.quiz.board[0].score === 3 && sc.me.place === 2 && sc.quiz.q === null, 'after a round the scores go up, best first');
+  await play(false); await play(false); await play(true);
+  await kaz.post('/api/portal/game/quiz/next'); sc = await seen(team('a'));
+  ok(sc.quiz.phase === 'final' && sc.me.place === 1 && sc.me.score === 6 && sc.quiz.board.length === 3, 'the final scores name the winner');
+  ok((await anon.post(QZ + '/join', { name: 'Latecomers' }, team('d'))).s === 409, 'nobody joins a finished quiz');
+  await kaz.post('/api/portal/game/quiz/next'); sc = await seen();
+  ok(sc.quiz.phase === 'answers' && sc.quiz.answers.length === 6 && sc.quiz.answers.every((x: any) => x.right) && new Set(texts).size === 6, 'the answers are shown at the end, six different questions');
+  ok((await kaz.post('/api/portal/game/quiz/next')).s === 409, 'nothing comes after the answers');
+  await kaz.post('/api/portal/game/quiz/end');
+  ok((await seen(team('a'))).quiz === null && (await hostView()).quiz === null, 'ending the quiz deletes it and its teams');
+  // questions rest before they come back, and the clock closes a question by itself
+  await kaz.post('/api/portal/game/quiz', { cats: ['Music'], rounds: 3, per: 15, secs: 1, reveal: true, restWeeks: 12 });
+  await anon.post(QZ + '/join', { name: 'Clock Watchers' }, team('a'));
+  await kaz.post('/api/portal/game/quiz/next'); hv = await hostView();
+  const again: string[] = [];
+  ok(hv.restWeeks === 12 && hv.quiz.secs === 1 && !texts.includes(hv.quiz.q.text + hv.quiz.q.pic), 'the next quiz starts with a question that has not been asked');
+  await new Promise((r) => setTimeout(r, 2700));
+  sc = await seen(team('a'));
+  ok(sc.quiz.phase === 'closed' && sc.quiz.q.right === hv.quiz.q.right && (await anon.post(QZ + '/answer', { pos: 0, choice: 0 }, team('a'))).s === 409, 'when the clock runs out the question closes itself, and with the setting on the answer is shown');
+  for (let i = 0; i < 130; i++) { const h = (await hostView()).quiz; if (h.q) again.push(h.q.text + h.q.pic); if (h.phase === 'final') break; await kaz.post('/api/portal/game/quiz/next'); if (h.phase === 'question') await new Promise((r) => setTimeout(r, 30)); }
+  const unique = new Set(again);
+  ok(unique.size === 45 && texts.filter((t) => unique.has(t)).length === 0, '45 more questions, none repeated and none from the quiz before');
+  await kaz.post('/api/portal/game/quiz/end');
+  // bingo, the wheel and the numbers draw
+  const SH = '/api/portal/show', room = async () => (await anon.get('/api/p/karaoke-with-kaz/show')).j;
+  ok((await dave.get(SH)).s === 403 && (await dave.post(SH + '/bingo')).s === 403, 'the other games need Pro too');
+  ok((await kaz.post(SH + '/pick', { game: 'poker' })).s === 400 && (await kaz.post(SH + '/pick', { game: 'bingo' })).s === 200 && (await anon.get('/api/p/karaoke-with-kaz')).j.game === 'bingo' && (await room()).show === null, 'the host picks which game the code and the screen show');
+  ok((await kaz.post(SH + '/bingo/call')).s === 409, 'no calling before a game is set up');
+  await kaz.post(SH + '/bingo', { title: 'Friday bingo' });
+  const c1 = (await kaz.post(SH + '/bingo/call')).j, c2 = (await kaz.post(SH + '/bingo/call')).j; let rm = await room();
+  ok(rm.show.kind === 'bingo' && rm.show.called.length === 2 && rm.show.called[0] === c1.number && c1.number !== c2.number && c1.number >= 1 && c1.number <= 90 && !/order|seed/.test(JSON.stringify(rm)), 'bingo calls one number at a time, and the numbers to come never leave the server');
+  const tix = (await kaz.get(SH + '/bingo/tickets?strips=2')).j;
+  ok(tix.strips.length === 2 && tix.strips.every((s: any) => s.tickets.length === 6 && new Set(s.tickets.flat(2).filter(Boolean)).size === 90 && s.tickets.every((t: any) => t.every((row: any) => row.filter(Boolean).length === 5))), 'a printed strip is six tickets holding 1 to 90 once, five numbers to a row');
+  let chk = (await kaz.post(SH + '/bingo/check', { ticket: '1-1' })).j;
+  ok(chk.lines === 0 && chk.wins === false && JSON.stringify(chk.grid) === JSON.stringify(tix.strips[0].tickets[0]) && (await kaz.post(SH + '/bingo/check', { ticket: 'nine' })).s === 400, 'a ticket can be checked by its number, and matches the printed one');
+  await kaz.post(SH + '/bingo/playing', { playing: 3 });
+  for (let i = 0; i < 88; i++) await kaz.post(SH + '/bingo/call');
+  chk = (await kaz.post(SH + '/bingo/check', { ticket: '2-6' })).j; rm = await room();
+  ok(chk.lines === 3 && chk.wins === true && chk.missing.length === 0 && new Set(rm.show.called).size === 90 && rm.show.playing === 3 && (await kaz.post(SH + '/bingo/call')).s === 409, 'after ninety calls every ticket is a full house and nothing is left to call');
+  await kaz.post(SH + '/pick', { game: 'wheel' });
+  ok((await kaz.post(SH + '/wheel', { items: ['Only one'] })).s === 400 && (await kaz.post(SH + '/wheel/spin')).s === 409, 'a wheel needs at least two things on it');
+  await kaz.post(SH + '/wheel', { items: ['Free drink', 'Sing a song', '', 'Spin again', 'Crisps'] });
+  const sp = (await kaz.post(SH + '/wheel/spin')).j; rm = await room();
+  ok(rm.show.kind === 'wheel' && rm.show.items.length === 4 && sp.i >= 0 && sp.i < 4 && rm.show.last === sp.i && rm.show.spins === 1 && (await kaz.get(SH)).j.log[0].what === rm.show.items[sp.i], 'the wheel lands on one of its items and the result is recorded');
+  await kaz.post(SH + '/pick', { game: 'draw' }); await kaz.post(SH + '/draw', { pool: 20, count: 5 });
+  rm = await room();
+  ok(rm.show.kind === 'draw' && rm.show.shown.length === 0 && rm.show.done === false && !/"numbers":\[\d/.test(JSON.stringify({ ...rm, show: { ...rm.show, past: [] } })), 'a numbers draw starts with every ball hidden');
+  for (let i = 0; i < 5; i++) await kaz.post(SH + '/draw/next');
+  rm = await room();
+  ok(rm.show.done === true && new Set(rm.show.shown).size === 5 && rm.show.shown.every((n: number) => n >= 1 && n <= 20) && rm.show.past.length === 1 && (await kaz.post(SH + '/draw/next')).s === 409, 'five different numbers from twenty come out one at a time, and the result is kept');
+  await kaz.post(SH + '/draw', { pool: 20, count: 5 });
+  ok((await room()).show.shown.length === 0 && (await room()).show.past.length === 1 && (await kaz.get(SH)).j.log.length === 1, 'a new draw starts clean and keeps the record of the last one');
+  // higher or lower with playing cards
+  await kaz.post(SH + '/pick', { game: 'cards' });
+  ok((await kaz.post(SH + '/cards/call', { call: 'higher' })).s === 409 && (await dave.post(SH + '/cards')).s === 403, 'no calling before the cards are dealt, and the card game needs Pro');
+  await kaz.post(SH + '/cards', { title: 'Higher or lower', cards: 99 }); rm = await room();
+  ok(rm.show.kind === 'cards' && rm.show.n === 8 && rm.show.cards.length === 1 && rm.show.over === '' && rm.show.back === '' && rm.show.mascot && !/"row"|"spare"/.test(JSON.stringify(rm)), 'a row is dealt with one card turned, and the cards to come never leave the server');
+  ok((await kaz.post(SH + '/cards/call', { call: 'sideways' })).s === 400 && (await anon.post(SH + '/cards/call', { call: 'higher' })).s === 401, 'only higher or lower, and only from the host');
+  const first = rm.show.cards[0], sw = await kaz.post(SH + '/cards/swap'); rm = await room();
+  ok(sw.s === 200 && rm.show.cards.length === 1 && rm.show.swapped === true && (rm.show.cards[0].r !== first.r || rm.show.cards[0].s !== first.s) && (await kaz.post(SH + '/cards/swap')).s === 409, 'the card showing can be changed once a row');
+  let rows = 0, won = 0, bust = 0, fair = true;
+  while (rows < 40 && !(won && bust)) {   // play rows the sensible way until both endings have been seen
+    await kaz.post(SH + '/cards', { cards: 3 }); rows++;
+    for (;;) { const cs = (await room()).show.cards, was = cs[cs.length - 1].r, call = was >= 6 ? 'lower' : 'higher', r = (await kaz.post(SH + '/cards/call', { call })).j;
+      if (r.right !== (call === 'higher' ? r.card.r > was : r.card.r < was) || r.pair !== (r.card.r === was)) fair = false;
+      if (r.over) { if (r.over === 'won') won++; else bust++; break; } }
+  }
+  rm = await room(); const cardLog = (await kaz.get(SH)).j.log;
+  ok(fair && won > 0 && bust > 0 && rm.show.over !== '' && cardLog.length === Math.min(30, rows) && (await kaz.post(SH + '/cards/call', { call: 'higher' })).s === 409, 'a right call turns the next card, a wrong call or a pair ends the row, and each row is recorded');
+  ok(new Set(rm.show.cards.map((c: any) => c.r + '-' + c.s)).size === rm.show.cards.length && rm.show.cards.every((c: any) => c.r >= 0 && c.r <= 12 && c.s >= 0 && c.s <= 3), 'every card in a row is a different card from one pack');
+  const cpng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  ok((await kaz.post(SH + '/cards/logo', { dataUrl: 'data:image/svg+xml;base64,PHN2Zy8+' })).s === 400 && (await kaz.post(SH + '/cards/logo', { dataUrl: cpng.replace('image/png', 'image/jpeg') })).s === 400 && (await anon.post(SH + '/cards/logo', { dataUrl: cpng })).s === 401, 'the card-back picture must be a real PNG, JPG or WebP, sent by the host');
+  const up = await kaz.post(SH + '/cards/logo', { dataUrl: cpng }); await kaz.post(SH + '/cards/back', { back: 'logo' }); rm = await room();
+  ok(up.s === 200 && /^\/uploads\/cards-\d+-[\w-]+\.png$/.test(up.j.cardLogo) && rm.show.back === up.j.cardLogo && (await kaz.get(SH)).j.cardLogo === up.j.cardLogo && (await anon.get(up.j.cardLogo)).s === 200, 'a venue can put its own logo on the backs of the cards');
+  await kaz.post(SH + '/cards/logo/remove'); rm = await room();
+  ok(rm.show.back === '' && (await kaz.get(SH)).j.cardLogo === '' && (await anon.get(up.j.cardLogo)).s === 404, 'taking the logo off puts the mascot back and removes the file');
+  await kaz.post(SH + '/end'); await kaz.post(SH + '/pick', { game: 'quiz' });
+  ok((await room()).show === null, 'ending a game clears it');
+  await boss.patch(`/api/admin/accounts/${kazId}`, { plan: 'venues' });
+  ok((await hostView()).pro === true, 'the Venues Pro plan carries Pro');
+  await boss.patch(`/api/admin/accounts/${kazId}`, { plan: '' });
+  ok((await anon.get('/api/p/karaoke-with-kaz')).j.gameshow === false && (await seen()).on === false, 'without Pro the code opens song requests again');
+  await kaz.post('/api/auth/signout'); ok((await kaz.get('/api/portal/me')).s === 401, 'sign out');
+  console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -1,0 +1,50 @@
+[
+  {
+    "id": "clack",
+    "name": "Clack",
+    "tagline": "Keeps the list. Calls your name.",
+    "story": "Clack spent years on a station departure board announcing delays nobody wanted to hear. One night it flipped over to a karaoke list by mistake, got the first cheer of its life and never went back. It still gets a little thrill every time it turns to show a new name.",
+    "bestFor": "Any night. The all-rounder, and the face of Yer Up.",
+    "caption": "Table 6, yer up! Mic's warm, crowd's warmer. No pressure."
+  },
+  {
+    "id": "gusto",
+    "name": "Gusto",
+    "tagline": "Every singer's biggest fan.",
+    "story": "Gusto has been dropped, shouted into and swung round by its lead more times than it can count, and loves the job anyway. It has never met a singer it didn't believe in, including the ones who really shouldn't have picked that song. Its only rule is that nobody sings alone if the chorus is good enough.",
+    "bestFor": "Friendly, host-led nights where first-timers need a nudge.",
+    "caption": "Deep breath, big chorus, we've got you. Yer up!"
+  },
+  {
+    "id": "pipes",
+    "name": "Pipes",
+    "tagline": "Small bird. Big voice. Same seat every week.",
+    "story": "Pipes flew in through an open window one quiz night, liked the acoustics and stayed. It has had the same perch at the end of the bar ever since and knows everybody's song before they do. Sings first, sings last, and keeps its opinions on your key change friendly.",
+    "bestFor": "Traditional locals and regulars' nights where everyone knows everyone.",
+    "caption": "Who's got the pipes tonight, then? List's open. Yer up next if you're quick."
+  },
+  {
+    "id": "watts",
+    "name": "Watts",
+    "tagline": "Lights up when you do.",
+    "story": "Watts was one bulb in a very long string of seafront lights until it decided that being one of thousands was no way to get noticed. Now it works the room instead and glows a little brighter every time someone hits the high note. It has blown twice from excitement and regrets nothing.",
+    "bestFor": "Seaside resorts, show bars, cabaret and holiday crowds.",
+    "caption": "Ladies, gentlemen and everyone at the back: the stage is yours. Yer up!"
+  },
+  {
+    "id": "banger",
+    "name": "Banger",
+    "tagline": "Only has one volume.",
+    "story": "Banger was built for a quiet function room and has been trying to live it down ever since. It believes any song can be improved by turning it up, and any night by one more chorus. The neighbours have its number.",
+    "bestFor": "Loud party bars, big groups, hen and stag nights.",
+    "caption": "Now THAT was a banger. Who's taking the roof off next? Yer up!"
+  },
+  {
+    "id": "penny",
+    "name": "Penny",
+    "tagline": "Heard them all. Loves them still.",
+    "story": "Penny has stood in the corner since songs cost a coin each and has heard every power ballad ever recorded, most of them twice a night. She can name any tune from the first two notes and will not be argued with. Secretly thrilled that people now sing the songs themselves.",
+    "bestFor": "Throwback nights, social clubs and golden-oldies crowds.",
+    "caption": "Ooh, good choice. Haven't heard that one since last Tuesday. Yer up, superstar!"
+  }
+]
