@@ -18,7 +18,7 @@ Karaoke requests, quizzes, bingo and draws for pubs and presenters, run from one
 - small commits, one idea each, never on main
 - a new dependency needs one line: why
 - the server decides. Check who is asking with `guard`, and `ownerOnly` for billing, and pass text from outside through `clean`
-- a price lives in four places that must match: see "Prices, in one place" in README.md
+- a price lives in many places that must match. Start with "Prices, in one place" in README.md, then search the whole repository for the old figure: Pro prices are also in `server/pages.ts`
 - a new public page goes in `FIXED` in `server/pages.ts`, in `client/public/sitemap.xml`, and its address in `RESERVED` in `server/core.ts`
 - singers' names are deleted when the night ends. Nothing new may keep them
 - do not edit `dist/`, it is built

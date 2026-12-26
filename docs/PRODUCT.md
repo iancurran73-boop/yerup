@@ -15,4 +15,7 @@ They leave when it gets in the way of the show. (guess)
 - a singer's privacy beats the host's statistics: names go when the night ends
 
 # Money
-One plan, £4.99 a month or £49 a year, first month free. A pub's own look is £100 once. An early bird keeps their price while they stay.
+- **Standard**: £4.99 a month or £49 a year, first month free. Karaoke and song requests
+- **Pro**: £14.99 a month. Adds gameshow mode: quiz, bingo, wheel, numbers draw, higher or lower
+- **Venues Pro**: £24.99 a month, Pro for up to three sites
+- a pub's own look is £100 once. An early bird keeps their price while they stay
