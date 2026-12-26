@@ -11,7 +11,7 @@ This repository is public. No keys, customer names or server details beyond what
 | singer | see the list for that night, ask, cancel their own request |
 | host or bar staff | run nights and settings for their own account only (`guard('user')`) |
 | account owner | also billing (`ownerOnly`), and who else can sign in (`req.user.owner`) |
-| admin | every account, and changes are logged. Set by `ADMIN_EMAILS` or `is_admin` in the database |
+| admin | every account, and changes are logged. Set only by `ADMIN_EMAILS`: take an address off, restart, and it stops being an admin |
 | Claude | this code and throwaway databases. Never the live server, its database or live Stripe |
 
 # Already in place, keep it
