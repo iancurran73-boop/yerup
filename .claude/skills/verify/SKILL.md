@@ -14,4 +14,7 @@ user-invocable: true
 7. Stop the copy you started, by its own process id.
 8. Report the commands you ran, their last lines, and the screenshots. Say what you did not check.
 
+In a Claude cloud session, add Playwright for Python first, at the version of the browser already there:
+`pip install --break-system-packages "playwright==$(NODE_PATH=$(npm root -g) node -p "require('playwright/package.json').version")"`
+
 Not covered here: real Stripe payments, real emails and alerts on a locked phone.
