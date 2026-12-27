@@ -76,11 +76,11 @@ export async function endSession(req: Request, res: Response) {
 }
 export async function whoIs(req: Request) {
   const id = cookies(req).yu_s; if (!id) return null;
-  const s = await one(`select s.id_hash, s.acting_account, u.id, u.email, u.is_admin, u.account_id, (s.expires_at < now() + interval '53 days') as stale,
+  const s = await one(`select s.id_hash, s.acting_account, u.id, u.email, u.account_id, (s.expires_at < now() + interval '53 days') as stale,
       (select min(o.id) from users o where o.account_id = u.account_id) as owner_id
     from sessions s join users u on u.id = s.user_id where s.id_hash = $1 and s.expires_at > now()`, [sha(id)]);
   if (!s) return null;
-  const admin = !!s.is_admin || adminEmails().includes(String(s.email).toLowerCase()), acting = !!(admin && s.acting_account);
+  const admin = adminEmails().includes(String(s.email).toLowerCase()), acting = !!(admin && s.acting_account);
   // The owner is the first sign-in on the account. Only the owner changes who else can sign in, and the billing.
   return { id: s.id, email: s.email, admin, stale: !!s.stale, sessionHash: s.id_hash, accountId: acting ? s.acting_account : s.account_id, acting, owner: !acting && !!s.account_id && s.id === s.owner_id };
 }

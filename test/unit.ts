@@ -1,7 +1,7 @@
 // Checks that need no running server: the rotation rule and what Stripe events do to an account.
 process.env.PGLITE_DIR = 'memory';
 import { initDb, q, one } from '../server/db';
-import { fairIndex, turns, standing, nudge, setPusher, accept, openNight, songKey, saveSongCounts, topSongs, topArtists, trends, backfillSongCounts, venuesCounted, capacity, ukTime, showTimes, clock, isEmail, clean } from '../server/core';
+import { sha, whoIs, fairIndex, turns, standing, nudge, setPusher, accept, openNight, songKey, saveSongCounts, topSongs, topArtists, trends, backfillSongCounts, venuesCounted, capacity, ukTime, showTimes, clock, isEmail, clean } from '../server/core';
 import { handleEvent, rewardReferrer } from '../server/billing';
 let pass = 0, fail = 0;
 const ok = (c: any, m: string) => { if (c) pass++; else { fail++; console.log('  FAIL:', m); } };
@@ -116,5 +116,12 @@ const ok = (c: any, m: string) => { if (c) pass++; else { fail++; console.log(' 
   ok(t.night && t.night.stats.singers === 10 && t.night.venue === 'The Ship' && t.night.busiestHour.hour === 21, 'the last finished night is given on its own');
   ok(t.year.songs.length === 1 && t.year.songs[0].title === 'Hey Jude' && t.year.songs[0].asks === 8 && t.week.songs[0].asks === 4 && t.year.artists[0].artist === 'The Beatles', 'older nights are counted once from their kept top songs');
   ok((await trends(v1.id)).night === null, 'an account with no finished night has no last night');
+  // the admin list is the only thing that makes an admin, whatever was stored when the account was made
+  const boss = await one("insert into users (email, is_admin) values ('boss@example.com', true) returning *");
+  await q("insert into sessions (id_hash, user_id, expires_at, acting_account) values ($1, $2, now() + interval '1 day', $3)", [sha('admin-test'), boss.id, a.id]);
+  const bossReq: any = { headers: { cookie: 'yu_s=admin-test' } }, listed = process.env.ADMIN_EMAILS;
+  process.env.ADMIN_EMAILS = 'Boss@example.com'; let who: any = await whoIs(bossReq); ok(who.admin && who.acting && who.accountId === a.id, 'an address on the admin list is an admin');
+  process.env.ADMIN_EMAILS = 'other@example.com'; who = await whoIs(bossReq); ok(!who.admin && !who.acting && who.accountId === null, 'taken off the list: no longer an admin, nor inside an account they had opened');
+  if (listed === undefined) delete process.env.ADMIN_EMAILS; else process.env.ADMIN_EMAILS = listed;
   console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
