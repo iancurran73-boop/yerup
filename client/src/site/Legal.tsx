@@ -4,7 +4,7 @@ import './legal.css';
 /* DRAFTS. These pages were written to match how the product works, not by a solicitor.
    Read them, change anything that is not true for you, and have them checked before you take money. */
 
-const UPDATED = '22 December 2026';
+const UPDATED = '26 December 2026';
 const CONTACT = 'hello@yerup.co.uk';
 
 function Privacy() {
@@ -52,7 +52,7 @@ function Privacy() {
         <li>Hetzner Online GmbH hosts the service.</li>
         <li>Stripe takes the payments.</li>
         <li>Our email provider sends the sign-in links.</li>
-        <li>Fonts on these pages are loaded from Google Fonts, which sees your IP address when it sends them.</li>
+        <li>Fonts are sent from our own server. The one exception is a pub that has paid for its own look: its typeface is loaded from Google Fonts, which sees your IP address when it sends it.</li>
       </ul>
       <p>We do not sell personal information and we do not use it for advertising.</p>
 
@@ -70,12 +70,14 @@ function Terms() {
       <p className="lead">These terms are between you, the presenter or pub that subscribes, and Ian Curran trading as Yerup. Singers use Yer Up free of charge and are covered by the house rules at the end.</p>
 
       <h2>What you get</h2>
-      <p>A page with your own QR code where singers ask for songs, and a live desk where you accept or decline them and run the list. Everything is included in the one price.</p>
+      <p>A page with your own QR code where singers ask for songs, and a live desk where you accept or decline them and run the list. Quiz, bingo and the other games are part of Yer Up Pro, which costs more.</p>
 
       <h2>Price and payment</h2>
       <ul>
         <li>£4.99 a month or £49 a year. VAT is not charged, because the business is not registered for VAT.</li>
-        <li>Your first month is free. We take your card details when you sign up and take the first payment when the free month ends, unless you cancel before then.</li>
+        <li>Yer Up Pro is £14.99 a month, or £24.99 a month for up to three venues. You can choose Pro when you sign up, or switch to it later under Plan and billing. For more than one venue, email us and we set it up.</li>
+        <li>If you switch to Pro during a paid month, the extra for the rest of that month goes on your next bill. If you pay yearly, Pro is paid monthly from the day you switch, and what is left of your year comes off your Pro bills. If you leave Pro, the games switch off straight away and what is left of that month comes off your next bill.</li>
+        <li>Your first month is free, on Pro as well as the £4.99 plan. We take your card details when you sign up and take the first payment when the free month ends, unless you cancel before then.</li>
         <li>After that the subscription renews each month or each year until you cancel.</li>
         <li>If a payment fails we will email you. If it is still unpaid after 7 days, your singer page is switched off until it is paid.</li>
         <li>If we change the price we will email you at least 30 days before your next renewal.</li>
@@ -123,7 +125,7 @@ function Terms() {
 
       <h2>Law</h2>
       <p>These terms are governed by the law of England and Wales. Questions: <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.</p>
-      <p className="small">Last updated {UPDATED}.</p>
+      <p className="small">Last updated 27 December 2026.</p>
     </>
   );
 }
@@ -131,13 +133,6 @@ function Terms() {
 export default function Legal({ page }: { page?: string }) {
   const terms = page ? page === 'terms' : location.pathname.startsWith('/terms');
   useEffect(() => { document.title = (terms ? 'Terms' : 'Privacy') + ' · Yer Up'; }, [terms]);
-  // The typeface is added as a link, so the page still shows (in the system typeface) on a network that blocks Google Fonts.
-  useEffect(() => {
-    const link = document.createElement('link');
-    link.rel = 'stylesheet'; link.href = 'https://fonts.googleapis.com/css2?family=Geist:wght@300..700&display=swap';
-    document.head.appendChild(link);
-    return () => link.remove();
-  }, []);
   return (
     <div className="legal">
       <header>

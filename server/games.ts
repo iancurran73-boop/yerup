@@ -8,7 +8,7 @@ import { UPLOADS, looksLike } from './admin';
 import { q, one } from './db';
 import { Problem, wrap, guard, clean, rude, standing, changed, inTurn, rand } from './core';
 
-export const GAMES = ['quiz', 'bingo', 'wheel', 'draw', 'cards'];
+export const GAMES = ['quiz', 'bingo', 'tunes', 'wheel', 'draw', 'cards'];
 const int = (v: any, lo: number, hi: number, d: number) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 const shuffled = (n: number) => { const a = Array.from({ length: n }, (_, i) => i + 1); for (let i = n - 1; i > 0; i--) { const j = randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
@@ -51,8 +51,12 @@ const cardOf = (id: number) => ({ r: id % 13, s: Math.floor(id / 13) });   // r:
 function view(s: any, a: any) {
   if (!s) return null;
   const c = s.config, st = s.state;
+  if (s.kind === 'tunes') {   // the room is told how many songs have gone, and the names of those before the one playing now
+    const gone = st.order.slice(0, Math.max(0, st.played - 1)).map((i: number) => c.songs[i]);
+    return { kind: 'tunes', played: st.played, total: c.songs.length, playing: st.playing, title: c.title || '', reveal: !!c.reveal, gone: c.reveal ? gone.reverse() : [] };
+  }
   if (s.kind === 'cards') return { kind: 'cards', n: c.n, cards: st.row.slice(0, st.shown).map(cardOf), over: st.over, swapped: st.swapped, last: st.last, title: c.title || '', back: c.back === 'logo' && a.card_logo ? a.card_logo : '', wantsLogo: c.back === 'logo', mascot: a.mascot || 'clack' };
-  if (s.kind === 'bingo') return { kind: 'bingo', called: st.order.slice(0, st.called), playing: st.playing, title: c.title || '' };
+  if (s.kind === 'bingo') return { kind: 'bingo', called: st.order.slice(0, st.called), playing: st.playing, title: c.title || '', own: !!c.own };
   if (s.kind === 'wheel') return { kind: 'wheel', items: c.items, spins: st.spins.length, last: st.spins.length ? st.spins[st.spins.length - 1].i : null, title: c.title || '' };
   return { kind: 'draw', pool: c.pool, count: c.count, shown: st.numbers.slice(0, st.shown), done: st.shown >= c.count, title: c.title || '', past: st.past || [] };
 }
@@ -61,14 +65,17 @@ export const shows = Router();
 shows.use('/api/portal/show', guard('user'));
 const host = (fn: (a: any, req: any) => Promise<any>) => wrap(async (req: any, res) => { const a = await acct(req); const out = await inTurn(a.id, () => fn(a, req)); changed(a.id); res.json({ ok: true, ...(out || {}) }); });
 
-shows.get('/api/portal/show', wrap(async (req: any, res) => { const a = await acct(req), s = await showOf(a.id); res.json({ game: a.game, show: view(s, a), log: s?.state?.log || [], cardLogo: a.card_logo || '', mascot: a.mascot || 'clack' }); }));
+shows.get('/api/portal/show', wrap(async (req: any, res) => { const a = await acct(req), s = await showOf(a.id);
+  const songs = (await one('select count(*)::int as n from songs where account_id = $1', [a.id])).n;
+  const tunes = s?.kind === 'tunes' ? { now: s.state.played ? s.config.songs[s.state.order[s.state.played - 1]] : null, next: s.state.played < s.config.songs.length ? s.config.songs[s.state.order[s.state.played]] : null } : null;   // only the host is told what is playing and what comes next
+  res.json({ game: a.game, show: view(s, a), log: s?.state?.log || [], cardLogo: a.card_logo || '', mascot: a.mascot || 'clack', tunes, songs }); }));
 /* Which game the QR code and the TV open while gameshow mode is on. */
 shows.post('/api/portal/show/pick', host(async (a, req) => { if (!GAMES.includes(req.body.game)) throw new Problem(400, 'No such game.'); await q('update accounts set game = $1 where id = $2', [req.body.game, a.id]); }));
 shows.post('/api/portal/show/end', host(async (a) => { await q('delete from shows where account_id = $1', [a.id]); }));
 const titled = (req: any) => { const t = clean(req.body.title, 40); if (rude(t)) throw new Problem(400, 'Pick a different title.'); return t; };
 
 // bingo
-shows.post('/api/portal/show/bingo', host(async (a, req) => { await save(a.id, 'bingo', { title: titled(req), seed: randomInt(1, 2 ** 31 - 1) }, { order: shuffled(90), called: 0, playing: 1 }); }));
+shows.post('/api/portal/show/bingo', host(async (a, req) => { await save(a.id, 'bingo', { title: titled(req), seed: randomInt(1, 2 ** 31 - 1), own: !!req.body.own }, { order: shuffled(90), called: 0, playing: 1 }); }));
 shows.post('/api/portal/show/bingo/call', host(async (a) => { const s = await want(a, 'bingo'); if (s.state.called >= 90) throw new Problem(409, 'All ninety numbers have been called.'); s.state.called++; await save(a.id, 'bingo', s.config, s.state); return { number: s.state.order[s.state.called - 1], called: s.state.called }; }));
 /* One line, two lines or a full house: what the room is playing for now. */
 shows.post('/api/portal/show/bingo/playing', host(async (a, req) => { const s = await want(a, 'bingo'); s.state.playing = int(req.body.playing, 1, 3, 1); await save(a.id, 'bingo', s.config, s.state); }));
@@ -80,6 +87,49 @@ shows.post('/api/portal/show/bingo/check', wrap(async (req: any, res) => {
 shows.get('/api/portal/show/bingo/tickets', wrap(async (req: any, res) => {
   const a = await acct(req), s = await want(a, 'bingo'), from = int(req.query.from, 1, 200, 1), strips = int(req.query.strips, 1, 50, 10);
   res.json({ title: s.config.title || a.name, strips: Array.from({ length: Math.min(strips, 201 - from) }, (_, i) => ({ n: from + i, tickets: strip(s.config.seed, from + i) })) });
+}));
+
+/* ---------- music bingo ----------
+   The host brings a list of songs and plays them on their own equipment. Yer Up makes the cards (fifteen songs each, three rows of five),
+   says which song to play next, and checks a card. It plays no music itself. Cards are worked out from the game's seed and the card's number. */
+export function tuneCard(seed: number, n: number, total: number): number[][] {
+  const r = rng(Math.imul(seed, 1000003) + n * 104729), all = Array.from({ length: total }, (_, i) => i);
+  for (let i = total - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
+  return [all.slice(0, 5), all.slice(5, 10), all.slice(10, 15)];
+}
+const cardNo = (v: any) => { const n = parseInt(String(v).trim(), 10); if (!Number.isFinite(n) || n < 1 || n > 500) throw new Problem(400, 'A card number is between 1 and 500.'); return n; };
+function songLines(text: string) {   // one song a line: "Title - Artist". The artist is optional.
+  const seen = new Set<string>(), out: { t: string; a: string }[] = [];
+  for (const line of String(text || '').slice(0, 40000).split(/\r?\n/)) {
+    const m = line.split(/\s+[-–—|]\s+|\t/), t = clean(m[0], 60), a = clean(m.slice(1).join(' - '), 50), key = (t + '|' + a).toLowerCase();
+    if (!t || seen.has(key)) continue;
+    seen.add(key); out.push({ t, a });
+  }
+  return out;
+}
+shows.post('/api/portal/show/tunes', host(async (a, req) => {
+  let songs = songLines(req.body.songs);
+  if (!songs.length && req.body.fromList) {   // or draw them from the song list the account has already imported
+    const n = int(req.body.fromList, 30, 100, 50), rows = await q('select title, artist from songs where account_id = $1 order by random() limit $2', [a.id, n]);
+    songs = songLines(rows.map((r: any) => `${r.title}\t${r.artist}`).join('\n'));
+  }
+  if (songs.length < 30) throw new Problem(400, `Music bingo needs at least 30 songs so the cards differ. You gave ${songs.length}.`);
+  if (songs.length > 100) throw new Problem(400, 'Keep the list to 100 songs or fewer.');
+  await save(a.id, 'tunes', { title: titled(req), seed: randomInt(1, 2 ** 31 - 1), songs, reveal: req.body.reveal !== false }, { order: shuffled(songs.length).map((x) => x - 1), played: 0, playing: 1 });
+}));
+shows.post('/api/portal/show/tunes/next', host(async (a) => {
+  const s = await want(a, 'tunes'); if (s.state.played >= s.config.songs.length) throw new Problem(409, 'Every song has been played.');
+  s.state.played++; await save(a.id, 'tunes', s.config, s.state); return { song: s.config.songs[s.state.order[s.state.played - 1]], played: s.state.played };
+}));
+shows.post('/api/portal/show/tunes/playing', host(async (a, req) => { const s = await want(a, 'tunes'); s.state.playing = int(req.body.playing, 1, 3, 1); await save(a.id, 'tunes', s.config, s.state); }));
+shows.post('/api/portal/show/tunes/check', wrap(async (req: any, res) => {
+  const a = await acct(req), s = await want(a, 'tunes'), n = cardNo(req.body.card), grid = tuneCard(s.config.seed, n, s.config.songs.length), played = new Set<number>(s.state.order.slice(0, s.state.played));
+  const lines = grid.filter((row) => row.every((i) => played.has(i))).length;
+  res.json({ card: n, lines, wins: lines >= s.state.playing, grid: grid.map((row) => row.map((i) => ({ ...s.config.songs[i], hit: played.has(i) }))) });
+}));
+shows.get('/api/portal/show/tunes/cards', wrap(async (req: any, res) => {
+  const a = await acct(req), s = await want(a, 'tunes'), from = int(req.query.from, 1, 500, 1), count = int(req.query.count, 1, 120, 30);
+  res.json({ title: s.config.title || a.name, cards: Array.from({ length: Math.min(count, 501 - from) }, (_, i) => ({ n: from + i, grid: tuneCard(s.config.seed, from + i, s.config.songs.length).map((row) => row.map((k) => s.config.songs[k])) })) });
 }));
 
 // the wheel

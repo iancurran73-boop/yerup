@@ -7,6 +7,7 @@ import { Mascot } from '../lib/mascots';
 export default function Auth({ mode }: { mode: 'login' | 'signup' }) {
   const [email, setEmail] = useState(''), [name, setName] = useState(''), [town, setTown] = useState(''), [host, setHost] = useState('');
   const [kind, setKind] = useState<'presenter' | 'pub'>(new URLSearchParams(location.search).get('kind') === 'pub' ? 'pub' : 'presenter');
+  const wantsPro = new URLSearchParams(location.search).get('plan') === 'pro';
   const [sent, setSent] = useState<any>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const [expired, setExpired] = useState(!!new URLSearchParams(location.search).get('expired')), [arriving, setArriving] = useState(location.hash.startsWith('#t='));
   // Arriving from the emailed link: the token after the # is swapped for a sign-in, once.
@@ -20,7 +21,7 @@ export default function Auth({ mode }: { mode: 'login' | 'signup' }) {
   }, []);
   async function go(e: React.FormEvent) {
     e.preventDefault(); setErr(''); setBusy(true);
-    try { setSent(await post(mode === 'login' ? '/api/auth/request' : '/api/signup', { email, name, town, host, kind, ref: new URLSearchParams(location.search).get('ref') || undefined })); }
+    try { setSent(await post(mode === 'login' ? '/api/auth/request' : '/api/signup', { email, name, town, host, kind, plan: wantsPro ? 'pro' : undefined, ref: new URLSearchParams(location.search).get('ref') || undefined })); }
     catch (x: any) { setErr(x.message); }
     setBusy(false);
   }
@@ -41,7 +42,11 @@ export default function Auth({ mode }: { mode: 'login' | 'signup' }) {
         ) : (
           <form onSubmit={go} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <h1>{mode === 'login' ? 'Sign in' : 'Start your free month'}</h1>
-            {mode === 'signup' && <p className="mut">Karaoke song requests from your singers' phones. £4.99 a month or £49 a year after the free month. That is the early bird price, and it stays yours for as long as you keep your subscription. Cancel any time.</p>}
+            {mode === 'signup' && (wantsPro
+              ? <p className="mut">Yer Up Pro: karaoke lists, song requests, quiz, bingo and games, from your customers' own phones. £14.99 a month after the free month.</p>
+              : <p className="mut">Karaoke lists and song requests from your customers' own phones. £4.99 a month or £49 a year after the free month. That is the early bird price, and it stays yours for as long as you keep your subscription.</p>)}
+            {mode === 'signup' && <p className="mut"><b>You add a card on the next step.</b> Nothing is taken for 30 days, and you can cancel before then.</p>}
+            {mode === 'signup' && !wantsPro && <p className="mut">Want quiz, bingo and games too? Choose Pro on the next step, at £14.99 a month.</p>}
             {expired && <p className="banner warn">That link has expired or was already used. Ask for a new one.</p>}
             {mode === 'signup' && (
               <>

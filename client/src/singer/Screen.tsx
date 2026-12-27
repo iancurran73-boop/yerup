@@ -37,7 +37,7 @@ export default function Screen() {
   const shown = d.url.replace(/^https?:\/\//, '');
   return (
     <div className="tv" style={{ background: ground, color: ink, ['--acc' as any]: accent, ['--on' as any]: onAccent }}>
-      <header className="tv-top"><b>{d.name}</b>{d.venue && d.venue !== d.name && <span>at {d.venue}</span>}</header>
+      <header className="tv-top"><b>{d.name}</b>{d.venue && d.venue !== d.name && <span>at {d.venue}</span>}{d.roomCode && <span className="tv-code">Tonight’s code <b>{d.roomCode}</b></span>}</header>
       <main className="tv-main">
         <section className="tv-list" aria-live="polite">
           {!d.open ? <div className="tv-wait"><h1>Requests open soon</h1><p>Scan the code and you will be first in.</p></div>

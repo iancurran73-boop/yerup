@@ -1,7 +1,7 @@
 // What anyone can reach without signing in: the singer page's data, sign-in and sign-up.
 import { Router } from 'express';
 import { q, one } from './db';
-import { earlyBird, listPlay, nowPlaying, APP_URL, pushKey, PROD, WHY, Problem, wrap, limit, devLinks, clean, isEmail, rude, ordinal, sha, standing, openNight, listFor, capacity, liveCount, accept, changed, listen, inTurn, startSession, endSession, whoIs, sendSignInLink, adminEmails, freeSlug, billingOn } from './core';
+import { rudeTitle, earlyBird, listPlay, nowPlaying, APP_URL, pushKey, PROD, WHY, Problem, wrap, limit, devLinks, clean, isEmail, rude, ordinal, sha, standing, openNight, listFor, capacity, liveCount, accept, changed, listen, inTurn, startSession, endSession, whoIs, sendSignInLink, adminEmails, freeSlug, billingOn } from './core';
 
 export const pub = Router();
 
@@ -33,13 +33,15 @@ pub.get('/api/p/:slug/screen', wrap(async (req, res) => {
   const { a, night, st } = await find(req.params.slug);
   const queue = night && st.ok ? await listFor(night.id) : [];
   const disco = !!night && st.ok && night.mode === 'disco', on = disco ? await nowPlaying(night.id) : null, coming = disco ? await listPlay(night.id) : [];
+  // tonight's code shows only on a screen opened from the host's own sign-in, so it cannot be read from outside the room
+  const mine = a.room_check ? (await whoIs(req).catch(() => null))?.accountId === a.id : false;
   res.json({
     draw: a.draw_on && night && st.ok ? { prize: a.draw_prize, per: a.draw_per, when: a.draw_when, show: a.draw_show, winner: night.draw && Date.now() - Number(night.draw.at) < 3 * 60000 ? night.draw.who : '' } : null,
     gameshow: a.gameshow && a.pro && st.ok, game: a.game,
     mode: night?.mode || 'karaoke', playing: on ? { title: on.title, artist: on.artist, who: on.who } : null,
     coming: coming.slice(0, 6).map((r) => ({ title: r.title, artist: r.artist, who: r.who })), comingMore: Math.max(0, coming.length - 6),
     slug: a.slug, name: a.name, host: a.host || a.name, colour: a.colour, branded: a.branded, theme: a.branded ? a.theme : {}, url: `${APP_URL}/${a.slug}`,
-    open: st.ok && !!night, paused: !!night?.paused, venue: night?.venue || '', waiting: Math.max(0, queue.length - 1),
+    open: st.ok && !!night, paused: !!night?.paused, venue: night?.venue || '', waiting: Math.max(0, queue.length - 1), roomCode: a.room_check && night && st.ok && mine ? night.code : '', roomCheck: !!a.room_check && !!night,
     full: night && st.ok ? capacity(a, night, await liveCount(night.id)).full : false, mascot: a.mascot,
     queue: queue.slice(0, 6).map((r) => ({ who: r.who + (r.duet ? ` and ${r.duet}` : ''), title: r.title, artist: r.artist, singing: r.status === 'singing' })),
   });
@@ -83,9 +85,9 @@ pub.get('/api/p/:slug/state', wrap(async (req, res) => {
       let message = '';
       if (r.status === 'pending') message = `Waiting for ${host} to answer.`;
       else if (r.status === 'singing') message = "Yer up! Get to the mic.";
-      else if (r.status === 'queued') message = place === 2 ? "You're next. Head for the front." : `${a.msg_yes} You're ${ordinal(place)} in the list.`;
+      else if (r.status === 'queued') message = (r.misses ? 'We called you and you were not there, so you have dropped back. Miss it again and you come off the list. ' : '') + (place === 2 ? "You're next. Head for the front." : r.misses ? `You're ${ordinal(place)} in the list.` : `${a.msg_yes} You're ${ordinal(place)} in the list.`);
       else if (r.status === 'declined') message = a.msg_no.replace('{host}', host).replace('{why}', WHY[r.why] || WHY.none);
-      else if (r.status === 'removed') message = 'Your request was taken off the list.';
+      else if (r.status === 'removed') message = r.why === 'noshow' ? 'You were called twice and were not there, so you are off the list. Ask again if you are back.' : 'Your request was taken off the list.';
       else if (r.status === 'done') message = 'Sung. Nice one.';
       return { id: r.id, title: r.title, artist: r.artist, duet: r.duet, keyChange: r.key_change, status: r.status, place, waitMins: place > 1 ? (place - 1) * (a.song_mins || 4) : 0, message };
     }),
@@ -118,12 +120,20 @@ pub.post('/api/p/:slug/requests', wrap(async (req, res) => {
     if (s) { songId = s.id; title = s.title; artist = s.artist; }
   }
   if (!title) throw new Problem(400, 'Tell us which song.');
-  if (rude(who) || rude(duet) || rude(title) || rude(note)) throw new Problem(400, 'Try different wording.');
+  if (rude(who) || rude(duet) || rudeTitle(title) || rude(note)) throw new Problem(400, 'Try different wording.');
   const out = await inTurn(a.id, async () => {
     let me = await one('select * from singers where night_id = $1 and token = $2', [night.id, token]);
     if (!me) me = await one('insert into singers (night_id, token, name) values ($1, $2, $3) returning *', [night.id, token, who]);
     else if (me.name !== who) await q('update singers set name = $1 where id = $2', [who, me.id]);
     if (me.blocked) throw new Problem(403, 'Requests from this phone are switched off tonight.');
+    // the in-the-room check: the first request from a phone needs tonight's code, which is on the screen and the host's desk
+    if (a.room_check && night.code && !me.inroom) {
+      const given = String(req.body.code || '').replace(/\D/g, '');
+      if (!given) throw new Problem(428, `Type the 3-digit code from the screen, or ask ${a.host || a.name} for it.`);
+      limit('code:' + req.ip, 60, 600e3); limit('code:' + token, 8, 600e3);
+      if (given !== night.code) throw new Problem(428, 'That is not tonight’s code. It is on the screen.');
+      await q('update singers set inroom = true where id = $1', [me.id]);
+    }
     const live = await one("select count(*)::int as n from requests where night_id = $1 and singer_id = $2 and status in ('pending', 'queued', 'singing')", [night.id, me.id]);
     if (live.n >= a.max_live) throw new Problem(409, `You already have ${live.n} in. Wait for one to be ${play ? 'played' : 'sung'}.`);
     // enough singers to reach the finish: nobody new is let in, unless the host has chosen to let more in
@@ -202,6 +212,7 @@ pub.post('/api/signup', wrap(async (req, res) => {
     const a = billingOn()
       ? await one("insert into accounts (kind, name, host, town, slug, early_bird) values ($1, $2, $3, $4, $5, $6) returning *", [kind, name, host, town, slug, earlyBird()])
       : await one("insert into accounts (kind, name, host, town, slug, early_bird, status, trial_ends_at) values ($1, $2, $3, $4, $5, $6, 'trial', now() + interval '30 days') returning *", [kind, name, host, town, slug, earlyBird()]);
+    if (billingOn() && req.body.plan === 'pro') await q("update accounts set want_plan = 'pro' where id = $1", [a.id]);
     if (referrer) await q('update accounts set referred_by = $1 where id = $2', [referrer.id, a.id]);
     user = await one('insert into users (account_id, email, is_admin) values ($1, $2, $3) returning *', [a.id, email, adminEmails().includes(email)]);
   }

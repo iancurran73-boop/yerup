@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { get, post, patch, del, live, ordinal, store } from '../api';
 import { parseSongs, unique, type Item } from '../lib/import';
 import { qrSvg } from '../lib/qr';
-import { Gameshow, Tickets } from '../game/Shows';
+import { Gameshow, Tickets, TuneCards } from '../game/Shows';
+import { HelpTab } from './Help';
 import '../styles/desk.css';
 import { CAST, Mascot, character } from '../lib/mascots';
 
@@ -19,16 +20,39 @@ const Icon = ({ d }: { d: string }) => <svg aria-hidden="true" width="18" height
 const Switch = ({ on, label, onChange }: { on: boolean; label: string; onChange: (v: boolean) => void }) => <button className="switch" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}><i /></button>;
 const key = (n: number) => (n ? `Key ${n > 0 ? '+' : ''}${n}` : '');
 
-export default function Portal() { const t = new URLSearchParams(location.search).get('tickets'); return t ? <Tickets strips={+t} /> : <PortalMain />; }
+export default function Portal() { const p = new URLSearchParams(location.search), t = p.get('tickets'), c = p.get('cards'); return t ? <Tickets strips={+t} /> : c ? <TuneCards count={+c} /> : <PortalMain />; }
 function PortalMain() {
   const [me, setMe] = useState<any>(null), [desk, setDesk] = useState<any>({ night: null, pending: [], queue: [] });
   const [tab, setTab] = useState('live'), [toast, setToast] = useState('');
   const timer = useRef<any>();
   const say = (m: string) => { setToast(m); clearTimeout(timer.current); timer.current = setTimeout(() => setToast(''), 3600); };
   const reload = useCallback(async () => {
-    try { const [m, d] = await Promise.all([get('/api/portal/me'), get('/api/portal/desk')]); setMe(m); setDesk(d); setOffline(false); }
-    catch (e: any) { if (e.status === 401 || e.status === 403) location.href = '/login'; else if (!e.status) setOffline(true); }
+    try {
+      if (waiting().length) await flush();   // anything pressed while the connection was down goes first, in the order it was pressed
+      const [m, d] = await Promise.all([get('/api/portal/me'), get('/api/portal/desk')]); setMe(m); setDesk(d); setOffline(false); setAsAt(0);
+      store.set(CACHE, JSON.stringify({ me: m, desk: d, at: Date.now() }));
+    }
+    catch (e: any) {
+      if (e.status === 401 || e.status === 403) location.href = '/login';
+      else if (!e.status) { setOffline(true); setMe((cur: any) => { if (cur) return cur; try { const c = JSON.parse(store.get(CACHE)); if (c?.me && Date.now() - c.at < 18 * 3600e3) { setDesk(c.desk); setAsAt(c.at); return c.me; } } catch {} return cur; }); }
+    }
   }, []);
+  /* Without a connection the desk's main buttons still work: the press is kept on this laptop, the list on screen moves on, and the press is sent when the connection is back. */
+  const [asAt, setAsAt] = useState(0), [held, setHeld] = useState(() => waiting().length);
+  const flush = () => (sending ||= (async () => {   // one sender at a time, however many things ask: a press must never go through twice
+    try {
+      for (let list = waiting(); list.length; list = waiting()) {
+        try { await post(list[0].path, list[0].body); } catch (e: any) { if (!e.status) throw e; /* the server said no (already dealt with): drop it and carry on */ }
+        store.set(QUEUE, JSON.stringify(waiting().slice(1))); setHeld(waiting().length);
+      }
+    } finally { sending = null; }
+  })());
+  const send = async (path: string, body?: any, done?: string) => {
+    if (!waiting().length) { try { await post(path, body); if (done) say(done); await reload(); return; } catch (e: any) { if (e.status) { say(e.message); return; } } }
+    store.set(QUEUE, JSON.stringify([...waiting(), { path, body }].slice(-200))); setHeld(waiting().length); setOffline(true);
+    setDesk((d: any) => { const next = ahead(d, path); store.set(CACHE, JSON.stringify({ me, desk: next, at: asAt || Date.now() })); return next; });
+    say('No connection. Kept on this laptop, and it will go through when the connection is back.');
+  };
   // A new request makes a sound and shows in the tab's title, for a host whose eyes are on the music.
   const [offline, setOffline] = useState(false), [sound, setSound] = useState(() => store.get('yu-desk-sound') !== 'off');
   const newest = useRef<number | null>(null), audio = useRef<any>(null);
@@ -49,13 +73,27 @@ function PortalMain() {
   // The undo offer lasts a minute; look again when it runs out so the button goes.
   useEffect(() => { if (!desk.undo) return; const t = setTimeout(reload, desk.undo.secs * 1000 + 300); return () => clearTimeout(t); }, [desk.undo?.label, desk.undo?.secs, reload]);
   useEffect(() => { reload(); return live('/api/portal/events', reload); }, [reload]);
+  // Keep the desk's page and files on this laptop, so a refresh while the wifi is down still opens it.
+  useEffect(() => {
+    const back = () => reload(); window.addEventListener('online', back);
+    (async () => { try {
+      if (!('serviceWorker' in navigator) || !('caches' in window)) return;
+      await navigator.serviceWorker.register('/sw.js');
+      const files = performance.getEntriesByType('resource').map((r) => new URL(r.name)).filter((u) => u.origin === location.origin && u.pathname.startsWith('/assets/')).map((u) => u.pathname);
+      const c = await caches.open('yu-desk-v1'); await c.addAll(['/portal', ...new Set(files)]);
+    } catch { /* an old browser: the desk still works while the connection holds */ } })();
+    return () => window.removeEventListener('online', back);
+  }, [reload]);
   useEffect(() => { const p = new URLSearchParams(location.search); if (p.get('billing') === 'done') say('Card saved. Your free month has started.'); if (p.get('branding') === 'done') say('Paid. We will be in touch about your look.'); if (p.toString()) history.replaceState(null, '', '/portal'); }, []);
   const run = async (fn: () => Promise<any>, done?: string) => { try { await fn(); if (done) say(done); await reload(); } catch (e: any) { say(e.message); } };
 
+  // On a phone the tabs sit in one scrolling row, so bring the chosen one into view.
+  useEffect(() => { const el = document.querySelector('.nav [aria-current="page"]'); if (el && window.matchMedia('(max-width:820px)').matches) el.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [tab, me]);
+
   if (!me) return null;
   const a = me.account, st = me.standing;
-  const tabs = [['live', 'Live desk'], ['game', 'Gameshow'], ['songs', 'Song list'], ...(a.kind === 'presenter' ? [['gigs', 'Gigs']] : []), ['qr', 'QR code'], ['nights', 'Past nights'], ['trends', 'Trends'], ['settings', 'Settings'], ['billing', 'Plan and billing']];
-  const ctx = { me, a, st, desk, run, say, reload, setTab, offline, sound, flipSound };
+  const tabs = [['live', 'Live desk'], ['game', 'Gameshow'], ['songs', 'Song list'], ...(a.kind === 'presenter' ? [['gigs', 'Gigs']] : []), ['qr', 'QR code'], ['nights', 'Past nights'], ['trends', 'Trends'], ['settings', 'Settings'], ['billing', 'Plan and billing'], ['help', 'Help and ideas']];
+  const ctx = { me, a, st, desk, run, send, say, reload, setTab, offline, sound, flipSound, asAt, held };
   return (
     <div className="app" style={{ ['--a' as any]: a.colour }}>
       <nav className="nav" aria-label="Portal">
@@ -65,7 +103,7 @@ function PortalMain() {
           <a href={`/${a.slug}`} target="_blank" rel="noopener">Open my singer page</a>
           <a href={`/${a.slug}/screen`} target="_blank" rel="noopener">Open the pub screen</a>
           {me.user.admin && <a href="/admin" onClick={async (e) => { e.preventDefault(); await post('/api/admin/act'); location.href = '/admin'; }}>Back to admin</a>}
-          <button style={{ textDecoration: 'underline', textAlign: 'left' }} onClick={async () => { await post('/api/auth/signout'); location.href = '/'; }}>Sign out</button>
+          <button style={{ textDecoration: 'underline', textAlign: 'left' }} onClick={async () => { await post('/api/auth/signout'); try { localStorage.removeItem(CACHE); localStorage.removeItem(QUEUE); } catch {} location.href = '/'; }}>Sign out</button>
         </div>
       </nav>
       <main className="main">
@@ -83,6 +121,7 @@ function PortalMain() {
             {tab === 'qr' && <Qr {...ctx} />}
             {tab === 'settings' && <><Settings {...ctx} /><Cast {...ctx} /><People {...ctx} /></>}
             {tab === 'billing' && <><Billing {...ctx} /><Refer {...ctx} /></>}
+            {tab === 'help' && <HelpTab {...ctx} />}
           </>
         )}
       </main>
@@ -92,17 +131,20 @@ function PortalMain() {
 }
 
 /* Shown once, after sign-up, when Stripe is connected: the card is taken here and the free month starts. */
-function Start({ me, say }: any) {
-  const [interval, setInterval] = useState('monthly'), [busy, setBusy] = useState(false), [mats, setMats] = useState(false);
-  const go = async () => { setBusy(true); try { location.href = (await post('/api/portal/billing/checkout', { interval, mats })).url; } catch (e: any) { say(e.message); setBusy(false); } };
+function Start({ me, a, say }: any) {
+  const [choice, setChoice] = useState(me.proOn && a.want_plan === 'pro' ? 'pro' : 'monthly'), [busy, setBusy] = useState(false), [mats, setMats] = useState(false);
+  const go = async () => { setBusy(true); try { location.href = (await post('/api/portal/billing/checkout', { interval: choice === 'yearly' ? 'yearly' : 'monthly', plan: choice === 'pro' ? 'pro' : '', mats })).url; } catch (e: any) { say(e.message); setBusy(false); } };
   return (
     <>
       <div className="head"><div><h1>Start your free month</h1><p>Add a card to begin. Nothing is taken for 30 days, and you can cancel before then.</p></div></div>
       <section className="card" style={{ maxWidth: 560 }}>
-        <div className="pick" role="group" aria-label="How to pay after the free month">
-          <button aria-pressed={interval === 'monthly'} onClick={() => setInterval('monthly')}>£{me.price.monthly.toFixed(2)} a month<span>Renews monthly</span></button>
-          <button aria-pressed={interval === 'yearly'} onClick={() => setInterval('yearly')}>£{me.price.yearly} a year<span>Works out at £{(me.price.yearly / 12).toFixed(2)} a month</span></button>
+        <h2>Pick your plan</h2>
+        <div className="pick plans" role="group" aria-label="Your plan after the free month">
+          <button aria-pressed={choice === 'monthly'} onClick={() => setChoice('monthly')}>Yer Up, £{me.price.monthly.toFixed(2)} a month<span>Karaoke lists and song requests</span></button>
+          <button aria-pressed={choice === 'yearly'} onClick={() => setChoice('yearly')}>Yer Up, £{me.price.yearly} a year<span>The same, and works out at £{(me.price.yearly / 12).toFixed(2)} a month</span></button>
+          {me.proOn && <button className="wide" aria-pressed={choice === 'pro'} onClick={() => setChoice('pro')}>Yer Up Pro, £{me.price.pro.toFixed(2)} a month<span>Adds quiz, bingo, music bingo, the wheel, the numbers draw and higher or lower</span></button>}
         </div>
+        {!me.proOn && <p className="small mut">Want quiz, bingo and games? Start here, then email <a href="mailto:hello@yerup.co.uk">hello@yerup.co.uk</a> about Pro.</p>}
         {me.mats && <label className="tick" style={{ alignItems: 'flex-start' }}><input type="checkbox" checked={mats} onChange={(e) => setMats(e.target.checked)} /><span><b>Add {num(me.mats.qty)} beer mats printed with your code, £{me.mats.price}.</b><span className="mut small" style={{ display: 'block' }}>One payment, taken today. Delivered to a UK address. You design them in your portal first, and we print them once you are happy.</span></span></label>}
         <button className="btn a" disabled={busy} onClick={go}>{mats ? `Add my card, pay £${me.mats.price} for beer mats, and start` : 'Add my card and start'}</button>
         <p className="small mut">Payment is handled by Stripe. Yer Up never sees your card number.</p>
@@ -111,7 +153,7 @@ function Start({ me, say }: any) {
   );
 }
 
-function Live({ me, a, st, desk, run, say, offline, sound, flipSound }: any) {
+function Live({ me, a, st, desk, run, send, say, offline, sound, flipSound, asAt, held }: any) {
   const [no, setNo] = useState(0), [ending, setEnding] = useState(false), [gigId, setGigId] = useState<number | ''>(''), [venue, setVenue] = useState('');
   const [walk, setWalk] = useState({ who: '', title: '', artist: '' }), [mode, setMode] = useState('karaoke'), [walkPlay, setWalkPlay] = useState(false);
   const [starts, setStarts] = useState(nowTime), [ends, setEnds] = useState(() => laterToday('23:00'));
@@ -156,8 +198,8 @@ function Live({ me, a, st, desk, run, say, offline, sound, flipSound }: any) {
       {plays.length > 0 && <ol className="q">{plays.map((r: any, i: number) => (
         <li key={r.id}><span className="n" aria-hidden="true">{i + 1}</span>
           <div className="t"><b>{r.title}</b><span className="mut">{r.artist ? r.artist + ' · ' : ''}for {r.who}{r.note ? ` · “${r.note}”` : ''}</span></div>
-          <button className="btn a s" onClick={() => run(() => post(`/api/portal/requests/${r.id}/played`), `${r.who} has been told it is on.`)}>Playing now</button>
-          <button className="icon" aria-label={`Remove ${r.title} from the list`} onClick={() => run(() => post(`/api/portal/requests/${r.id}/remove`), 'Removed from the list.')}><Icon d="M6 6l12 12M18 6L6 18" /></button></li>
+          <button className="btn a s" onClick={() => send(`/api/portal/requests/${r.id}/played`, undefined, `${r.who} has been told it is on.`)}>Playing now</button>
+          <button className="icon" aria-label={`Remove ${r.title} from the list`} onClick={() => send(`/api/portal/requests/${r.id}/remove`, undefined, 'Removed from the list.')}><Icon d="M6 6l12 12M18 6L6 18" /></button></li>
       ))}</ol>}
     </>
   );
@@ -176,11 +218,11 @@ function Live({ me, a, st, desk, run, say, offline, sound, flipSound }: any) {
           {ending ? <><button className="btn k" onClick={() => { setEnding(false); run(() => post('/api/portal/night/end'), 'Night ended. The list has been cleared.'); }}>Yes, end and clear the list</button><button className="btn l" onClick={() => setEnding(false)}>Keep going</button></> : <button className="btn l" onClick={() => setEnding(true)}>End the night</button>}
         </div>
       </div>
-      {offline && <div className="banner" role="alert">No connection. The desk will catch up by itself when it is back. Nothing sent by singers is lost.</div>}
+      {offline && <div className="banner" role="alert">No connection.{asAt ? ` This is the list as it was at ${new Date(asAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.` : ''} You can keep calling singers up: {held ? `${held} ${held === 1 ? 'press is' : 'presses are'} kept on this laptop and will go through when the connection is back.` : 'what you press is kept on this laptop and sent when the connection is back.'} New requests will appear then too. Nothing sent by singers is lost.</div>}
       {n.practice && <div className="banner plain"><span>Practice night. Try anything: it is wiped when you end it.</span><button className="btn a s" onClick={() => run(() => post('/api/portal/practice/request'))}>Send a pretend request</button></div>}
       {desk.undo && <div className="banner plain" role="status"><span>{desk.undo.label}.</span><button className="btn k s" onClick={() => run(() => post('/api/portal/undo'), 'Put back as it was.')}>Undo</button></div>}
       {cap?.full && <div className="banner warn" role="status">{cap.over ? `It is past your finish time of ${cap.ends}.` : `The list is full: ${cap.live} ${cap.live === 1 ? 'singer takes' : 'singers take'} you to your finish at ${cap.ends}${a.buffer_mins ? `, with up to ${a.buffer_mins} minutes over` : ''}.`} New requests are being turned away with your message. Everyone already in keeps their place.</div>}
-      <div className="cols">
+      <div className="cols live">
         <section className="card">
           <h2>New requests <span className="chip hot">{desk.pending.length}</span></h2>
           {!desk.pending.length && <p className="empty">Nothing waiting. Requests land here the moment {n.mode === 'disco' ? 'a guest' : 'a singer'} sends one.</p>}
@@ -197,29 +239,30 @@ function Live({ me, a, st, desk, run, say, offline, sound, flipSound }: any) {
               </div>
               {no === r.id ? (
                 <><div className="row" role="group" aria-label="Why not">
-                  {[['none', 'Do not have it'], ['tonight', 'Not tonight'], ['dupe', 'Already in the list']].map(([why, label]) => <button key={why} className="btn k s" onClick={() => { setNo(0); run(() => post(`/api/portal/requests/${r.id}/decline`, { why }), `Message sent to ${r.who}.`); }}>{label}</button>)}
+                  {[['none', 'Do not have it'], ['tonight', 'Not tonight'], ['dupe', 'Already in the list']].map(([why, label]) => <button key={why} className="btn k s" onClick={() => { setNo(0); send(`/api/portal/requests/${r.id}/decline`, { why }, `Message sent to ${r.who}.`); }}>{label}</button>)}
                   <button className="btn l s" onClick={() => setNo(0)}>Back</button></div>
                   <div className="row"><button className="btn l s" onClick={() => { setNo(0); run(() => post(`/api/portal/singers/${r.singerId}/block`), 'That phone is blocked for tonight.'); }}>Block this phone for tonight</button></div></>
-              ) : <div className="row"><button className="btn a" onClick={() => run(() => post(`/api/portal/requests/${r.id}/accept`), r.play ? `${r.title} is on your list to play. ${r.who} has been told.` : `${r.who} is in the list. They have been told.`)}>Accept</button><button className="btn l" onClick={() => setNo(r.id)}>Decline</button></div>}
+              ) : <div className="row"><button className="btn a" onClick={() => send(`/api/portal/requests/${r.id}/accept`, undefined, r.play ? `${r.title} is on your list to play. ${r.who} has been told.` : `${r.who} is in the list. They have been told.`)}>Accept</button><button className="btn l" onClick={() => setNo(r.id)}>Decline</button></div>}
             </div>
           ))}
         </section>
         {n.mode === 'disco' ? <section className="card"><h2>To play <span className="chip">{plays.length}</span></h2>{playList}</section> : <section className="card">
           <h2>Singer list <span className="chip">{q.length}</span></h2>
           {!now && <p className="empty">The list is empty.</p>}
-          {now && <div className="now"><span className="lab">Singing now</span><div><h3>{now.who}{now.duet ? ` and ${now.duet}` : ''}</h3><p>{now.title}{now.artist ? ', ' + now.artist : ''}{now.keyChange ? `. ${key(now.keyChange)}` : ''}</p>{now.note && <p className="note">Read out: “{now.note}”</p>}</div><button className="btn a" onClick={() => run(() => post('/api/portal/next'))}>Done. Call the next singer</button></div>}
+          {now && <div className="now"><span className="lab">Singing now</span><div><h3>{now.who}{now.duet ? ` and ${now.duet}` : ''}</h3><p>{now.title}{now.artist ? ', ' + now.artist : ''}{now.keyChange ? `. ${key(now.keyChange)}` : ''}</p>{now.note && <p className="note">Read out: “{now.note}”</p>}</div><button className="btn a" onClick={() => send('/api/portal/next')}>Done. Call the next singer</button><button className="btn k s" onClick={() => send(`/api/portal/requests/${now.id}/noshow`, undefined, now.misses ? `${now.who} missed a second call and is off the list.` : `${now.who} has dropped two places and been told.`)}>{now.misses ? 'Not here again. Take them off' : 'Not here. Drop them two places'}</button></div>}
           {q.length > 1 && <ol className="q">{q.slice(1).map((r: any, i: number, arr: any[]) => (
             <li key={r.id}><span className="n" aria-hidden="true">{i + 2}</span>
               <div className="t"><b>{r.who}{r.duet ? ` and ${r.duet}` : ''} {r.turn > 1 && <span className="chip">{ordinal(r.turn)} song</span>} {r.keyChange !== 0 && <span className="chip">{key(r.keyChange)}</span>}</b><span className="mut">{r.title}{r.note ? ` · “${r.note}”` : ''}</span></div>
               <button className="icon" aria-label={`Move ${r.who} up`} disabled={i === 0} onClick={() => run(() => post(`/api/portal/requests/${r.id}/move`, { dir: -1 }))}><Icon d="M12 19V5M6 11l6-6 6 6" /></button>
               <button className="icon" aria-label={`Move ${r.who} down`} disabled={i === arr.length - 1} onClick={() => run(() => post(`/api/portal/requests/${r.id}/move`, { dir: 1 }))}><Icon d="M12 5v14M6 13l6 6 6-6" /></button>
-              <button className="icon" aria-label={`Remove ${r.who} from the list`} onClick={() => run(() => post(`/api/portal/requests/${r.id}/remove`), 'Removed from the list.')}><Icon d="M6 6l12 12M18 6L6 18" /></button></li>
+              <button className="icon" aria-label={`Remove ${r.who} from the list`} onClick={() => send(`/api/portal/requests/${r.id}/remove`, undefined, 'Removed from the list.')}><Icon d="M6 6l12 12M18 6L6 18" /></button></li>
           ))}</ol>}
           {playList}
         </section>}
         <section className="card">
           <h2>Tonight</h2>
           <div className="stat"><div><b>{desk.pending.length}</b><span>waiting for an answer</span></div><div><b>{q.length + plays.length}</b><span>{n.mode === 'disco' ? 'to play' : 'in the list'}</span></div><div><b>{n.accepted}</b><span>accepted</span></div><div><b>{n.declined}</b><span>declined</span></div></div>
+          {desk.roomCode && <div className="drawbox"><span className="lab">Tonight’s code</span><p className="roomcode">{desk.roomCode}</p><p className="small">A phone is asked for this once, with its first request. It shows on the TV when the screen is opened from this sign-in. Read it out if you have no screen.</p></div>}
           {desk.draw && <div className="drawbox">
             <span className="lab">Free prize draw{desk.draw.prize ? `: ${desk.draw.prize}` : ''}</span>
             <p className="small">{desk.draw.entries} {desk.draw.entries === 1 ? 'entry' : 'entries'} from {desk.draw.people} {desk.draw.people === 1 ? 'person' : 'people'} so far.{desk.draw.winner && <> Winner: <b>{desk.draw.winner}</b>.</>}</p>
@@ -352,6 +395,31 @@ function Gigs({ me, run }: any) {
   );
 }
 
+/* Starting points for the poster, table cards and beer mats. Every word and the colour can be changed after picking one. */
+/* ---------- the desk without a connection ---------- */
+const CACHE = 'yu-desk-cache', QUEUE = 'yu-desk-queue';
+let sending: Promise<void> | null = null;
+const waiting = (): { path: string; body?: any }[] => { try { const v = JSON.parse(store.get(QUEUE) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+/* What the list will look like once a held press has gone through, so the host can keep working from the screen. */
+function ahead(d: any, path: string) {
+  const m = /\/requests\/(\d+)\/(accept|decline|remove|noshow|played)$/.exec(path), id = m ? +m[1] : 0;
+  let pending = [...(d.pending || [])], queue = [...(d.queue || [])];
+  const callNext = () => { if (queue[0]) queue[0] = { ...queue[0], singing: true }; };
+  if (path.endsWith('/api/portal/next')) { if (queue[0]?.singing) queue.shift(); callNext(); }
+  else if (m?.[2] === 'accept') { const r = pending.find((x) => x.id === id); pending = pending.filter((x) => x.id !== id); if (r && !r.play) queue.push({ ...r, singing: false, turn: 0, misses: 0 }); }
+  else if (m?.[2] === 'decline') pending = pending.filter((x) => x.id !== id);
+  else if (m?.[2] === 'remove' || m?.[2] === 'played') { const was = queue[0]?.id === id && queue[0]?.singing; queue = queue.filter((x) => x.id !== id); if (was) callNext(); }
+  else if (m?.[2] === 'noshow') { const r = queue.find((x) => x.id === id); queue = queue.filter((x) => x.id !== id); if (r && !r.misses) queue.splice(Math.min(2, queue.length), 0, { ...r, singing: false, misses: 1 }); callNext(); }
+  return { ...d, pending, queue, undo: null };
+}
+const POSTER_TEMPLATES: { name: string; kicker: string; headline: string; message: string; colour: string }[] = [
+  { name: 'Karaoke', kicker: 'Karaoke night', headline: 'Pick your song', message: 'Scan with your phone camera. No app needed.', colour: '#FF7A5C' },
+  { name: 'Song requests', kicker: 'Requests', headline: 'Ask for a song', message: 'Scan to send the DJ your request.', colour: '#7CC6FE' },
+  { name: 'Quiz night', kicker: 'Quiz night', headline: 'Join the quiz', message: 'Scan to enter your team. Answer on your phone.', colour: '#FFD23F' },
+  { name: 'Bingo night', kicker: 'Bingo night', headline: 'Eyes down', message: 'Scan to follow the numbers on your phone.', colour: '#7BE0AD' },
+  { name: 'Music bingo', kicker: 'Music bingo', headline: 'Name that tune', message: 'Scan to follow along. Cards from the bar.', colour: '#C9A7FF' },
+  { name: 'Games night', kicker: 'Games night', headline: 'Play along', message: 'Scan to join in on your phone.', colour: '#FF8FB1' },
+];
 const POSTER_COLOURS = ['#FF7A5C', '#FFD23F', '#7BE0AD', '#7CC6FE', '#C9A7FF', '#FF8FB1', '#FFFDF6', '#15130F'];
 /* black or white, whichever reads better on the chosen colour */
 const inkOn = (hex: string) => {
@@ -370,6 +438,7 @@ function Qr({ me, a, run, say }: any) {
   const card = (k: number) => (
     <div className="pcard" key={k} style={{ background: p.colour, color: ink }}>
       <div className="pin">
+        {p.kicker && <span className="kick">{p.kicker}</span>}
         <h3>{p.headline || 'Pick your song'}</h3>
         <div className="qr" dangerouslySetInnerHTML={{ __html: svg }} />
         <div className="who"><b>{a.name}</b>{p.venue && <span>at {p.venue}</span>}</div>
@@ -386,6 +455,9 @@ function Qr({ me, a, run, say }: any) {
       <div className="two">
         <section className="card noprint"><h2>Design</h2>
           <div className="form2">
+            <div className="full"><span className="lab" id="ptl">Start from a template, then change anything</span>
+              <div className="row ptpl" role="group" aria-labelledby="ptl">{POSTER_TEMPLATES.map((t) => <button key={t.name} type="button" className="btn l s" aria-pressed={p.kicker === t.kicker && p.headline === t.headline} onClick={() => setP({ ...p, kicker: t.kicker, headline: t.headline, message: t.message, colour: a.branded && a.theme?.ground ? p.colour : t.colour })}><i style={{ background: t.colour }} />{t.name}</button>)}</div></div>
+            <div className="full"><label className="lab" htmlFor="pk">Small line above the headline</label><input className="field" id="pk" maxLength={24} value={p.kicker || ''} onChange={(e) => set('kicker', e.target.value)} placeholder="Quiz night, every Tuesday" /></div>
             <div className="full"><label className="lab" htmlFor="ph">Headline</label><input className="field" id="ph" maxLength={28} value={p.headline} onChange={(e) => set('headline', e.target.value)} placeholder="Pick your song" /></div>
             <div className="full"><label className="lab" htmlFor="pm">Message under the code</label><input className="field" id="pm" maxLength={90} value={p.message} onChange={(e) => set('message', e.target.value)} placeholder="Karaoke every Friday from 8" /></div>
             {a.kind === 'presenter' && <div className="full"><label className="lab" htmlFor="pv">Venue, if this print is for one pub</label><input className="field" id="pv" maxLength={40} list="pgigs" value={p.venue} onChange={(e) => set('venue', e.target.value)} placeholder="Leave empty for a poster that works anywhere" /><datalist id="pgigs">{me.gigs.map((g: any) => <option key={g.id} value={g.venue} />)}</datalist></div>}
@@ -428,6 +500,7 @@ function Settings({ me, a, run }: any) {
           {a.auto_full && <div className="set"><div><b>Minutes per song</b><span className="mut small">Including the changeover.</span></div><div className="row"><button className="icon" aria-label="Fewer minutes" disabled={a.song_mins <= 2} onClick={() => set({ songMins: a.song_mins - 1 })}>−</button><b aria-live="polite" style={{ minWidth: 20, textAlign: 'center', fontSize: 20 }}>{a.song_mins}</b><button className="icon" aria-label="More minutes" disabled={a.song_mins >= 10} onClick={() => set({ songMins: a.song_mins + 1 })}>+</button></div></div>}
           {a.auto_full && <div className="set"><div><b>Minutes the show may run over</b><span className="mut small">The list can run this far past your finish time before it closes.</span></div><div className="seg" role="group" aria-label="Minutes past the finish">{[0, 5, 10, 15].map((m) => <button key={m} aria-pressed={a.buffer_mins === m} onClick={() => set({ bufferMins: m })}>{m}</button>)}</div></div>}
           <div className="set"><div><b>Dedications</b><span className="mut small">Singers can add a short message for you to read out. Only you see it.</span></div><Switch on={a.dedications} label="Dedications" onChange={(v) => set({ dedications: v })} /></div>
+          <div className="set"><div><b>Only take requests from the room</b><span className="mut small">Each night gets a 3-digit code, shown on your desk and your TV. A phone types it once with its first request, so nobody can send requests from home.</span></div><Switch on={a.room_check} label="Only take requests from the room" onChange={(v) => set({ roomCheck: v })} /></div>
           <div className="set"><div><b>Prize draw</b><span className="mut small">A free draw for everyone who sings, set up your way below. You draw the winner from your desk. Entry must be free: never tie it to buying a drink or a ticket.</span></div><Switch on={a.draw_on} label="Prize draw" onChange={(v) => set({ drawOn: v })} /></div>
           {a.draw_on && <div className="set"><div><b>The prize</b><span className="mut small">Shown to singers and on the pub screen. Leave empty to keep it a surprise.</span></div><input className="field" style={{ maxWidth: 240 }} maxLength={60} defaultValue={a.draw_prize} placeholder="A £20 bar tab" aria-label="The prize" onBlur={(e) => { if (e.target.value.trim() !== a.draw_prize) set({ drawPrize: e.target.value }); }} /></div>}
           {a.draw_on && <div className="set"><div><b>How entries work</b><span className="mut small">{a.draw_per === 'person' ? 'Everyone who sings gets one entry, however many songs.' : 'Every song is another entry, so more songs mean more chances.'}</span></div><div className="seg" role="group" aria-label="How entries work">{[['song', 'One a song'], ['person', 'One each']].map(([v, l]) => <button key={v} aria-pressed={a.draw_per === v} onClick={() => set({ drawPer: v })}>{l}</button>)}</div></div>}
@@ -687,21 +760,38 @@ function Refer({ me, say }: any) {
   );
 }
 
-function Billing({ me, a, st, say }: any) {
+function Billing({ me, a, st, say, run }: any) {
   const go = async (path: string, body: any = {}) => { try { location.href = (await post(path, body)).url; } catch (e: any) { say(e.message); } };
-  const yearly = a.billing_interval === 'yearly', day = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  const [asking, setAsking] = useState(false), [busy, setBusy] = useState(false);
+  // "running" is a subscription Stripe is still billing. After cancelling, the choices to pay come back.
+  const running = me.hasCard && a.status !== 'cancelled', paidPro = a.pro_billed, free = st.key === 'trial';
+  const swap = async (plan: string) => { setBusy(true); await run(() => post('/api/portal/billing/plan', { plan }), plan === 'pro' ? 'You are on Pro. Open Gameshow to set up your first game.' : 'You are back on the standard plan.'); setBusy(false); setAsking(false); };
+  const yearly = a.billing_interval === 'yearly' && !paidPro, cost = paidPro ? (a.plan === 'venues' ? me.price.venues : me.price.pro).toFixed(2) : yearly ? me.price.yearly : me.price.monthly.toFixed(2), day = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   return (
     <>
       <div className="head"><div><h1>Plan and billing</h1><p>Your subscription to Yer Up.</p></div></div>
       {!me.user.owner && !me.user.admin && <div className="banner warn" role="status">Only the account owner can change the plan, the card or place orders. You can see where things stand here.</div>}
       <div className="two">
-        <section className="card"><h2>Yer Up <span className={'chip ' + CHIP[st.key]}>{st.label}</span></h2>
-          <p><b style={{ fontSize: 44, letterSpacing: '-.04em', lineHeight: 1 }}>£{yearly ? me.price.yearly : me.price.monthly.toFixed(2)}</b> {yearly ? 'a year' : 'a month'}. {yearly ? `Or £${me.price.monthly.toFixed(2)} a month.` : `Or £${me.price.yearly} a year.`}</p>
+        <section className="card"><h2>{paidPro ? (a.plan === 'venues' ? 'Yer Up Venues Pro' : 'Yer Up Pro') : 'Yer Up'} <span className={'chip ' + CHIP[st.key]}>{st.label}</span></h2>
+          <p><b style={{ fontSize: 44, letterSpacing: '-.04em', lineHeight: 1 }}>£{cost}</b> {yearly ? 'a year' : 'a month'}. {paidPro ? '' : yearly ? `Or £${me.price.monthly.toFixed(2)} a month.` : `Or £${me.price.yearly} a year.`}</p>
           {st.key === 'trial' && a.comp && !me.hasCard ? <p className="mut">{a.trial_ends_at ? `You have free access until ${day(a.trial_ends_at)}.` : 'You have free access, with no end date.'}</p> : st.key === 'trial' && a.trial_ends_at && <p className="mut">Your free month runs until {day(a.trial_ends_at)}.{me.hasCard ? ` Then it renews each ${yearly ? 'year' : 'month'} until you cancel.` : ''}</p>}
-          <ul style={{ listStyle: 'disc', paddingLeft: 20 }}><li>Your own QR code and singer page</li><li>Accept or decline each request, with a message</li><li>Live singer list with fair rotation</li><li>Song list import from VirtualDJ or a spreadsheet</li></ul>
-          {me.billingOn ? <div className="row">{me.hasCard ? <button className="btn k" onClick={() => go('/api/portal/billing/manage')}>Change card, plan or cancel</button> : <><button className="btn a" onClick={() => go('/api/portal/billing/checkout', { interval: 'monthly' })}>Pay monthly</button><button className="btn l" onClick={() => go('/api/portal/billing/checkout', { interval: 'yearly' })}>Pay yearly</button></>}</div>
+          <ul style={{ listStyle: 'disc', paddingLeft: 20 }}><li>Your own QR code and singer page</li><li>Accept or decline each request, with a message</li><li>Live singer list with fair rotation</li><li>Song list import from VirtualDJ or a spreadsheet</li>{a.pro && <li>Quiz, bingo, music bingo, the wheel, the numbers draw and higher or lower</li>}</ul>
+          {me.billingOn ? <div className="row">{running ? <button className="btn k" onClick={() => go('/api/portal/billing/manage')}>Change card, plan or cancel</button> : <><button className="btn a" onClick={() => go('/api/portal/billing/checkout', { interval: 'monthly' })}>Pay monthly</button><button className="btn l" onClick={() => go('/api/portal/billing/checkout', { interval: 'yearly' })}>Pay yearly</button>{me.proOn && (!a.pro || paidPro) && <button className="btn l" onClick={() => go('/api/portal/billing/checkout', { plan: 'pro' })}>Pay for Pro, £{me.price.pro.toFixed(2)} a month</button>}</>}</div>
             : <p className="banner warn">Card payments are not connected on this copy of Yer Up yet, so nothing will be charged.</p>}
-          {a.early_bird && <p className="small"><b>Early bird price.</b> You joined early, so this stays your price for as long as you keep your subscription, even if it goes up for new sign-ups.</p>}
+          {running && me.proOn && st.ok && (!a.pro || (paidPro && a.plan === 'pro')) && (
+            <div className="swap">
+              {!asking ? (paidPro
+                ? <button className="btn l" onClick={() => setAsking(true)}>Go back to £{me.price.monthly.toFixed(2)} a month</button>
+                : <><p><b>Want quiz, bingo and games?</b> They come with Pro, at £{me.price.pro.toFixed(2)} a month.</p><button className="btn a" onClick={() => setAsking(true)}>Switch to Pro</button></>)
+                : <>
+                  <p>{paidPro
+                    ? <><b>Go back to £{me.price.monthly.toFixed(2)} a month?</b> The games switch off straight away. {free ? 'Your free month carries on.' : 'What is left of this month on Pro comes off your next bill.'}</>
+                    : <><b>Switch to Pro at £{me.price.pro.toFixed(2)} a month?</b> The games switch on straight away. {free ? `Nothing is taken until your free month ends${a.trial_ends_at ? ` on ${day(a.trial_ends_at)}` : ''}.` : yearly ? 'Pro is paid monthly, starting today. What is left of your year comes off your Pro bills.' : 'The extra for the rest of this month goes on your next bill.'}</>}</p>
+                  <div className="row"><button className={paidPro ? 'btn k' : 'btn a'} disabled={busy} onClick={() => swap(paidPro ? 'standard' : 'pro')}>{paidPro ? 'Yes, leave Pro' : 'Yes, switch to Pro'}</button><button className="btn l" disabled={busy} onClick={() => setAsking(false)}>Keep my plan</button></div>
+                </>}
+            </div>
+          )}
+          {a.early_bird && !paidPro && <p className="small"><b>Early bird price.</b> You joined early, so this stays your price for as long as you keep your subscription, even if it goes up for new sign-ups.</p>}
           <p className="small mut">Sold by Ian Curran trading as Yerup. No VAT is charged.</p>
           {me.orders.length > 0 && <div><h3 style={{ fontSize: 16, margin: '8px 0 4px' }}>Your orders</h3>{me.orders.map((o: any) => <div className="set" key={o.id}><span>{num(o.qty)} beer mats, ordered {day(o.created_at)}</span><b>{o.sent_at ? `Sent ${day(o.sent_at)}` : 'Being printed'}</b></div>)}</div>}
         </section>

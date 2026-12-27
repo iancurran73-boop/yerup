@@ -2,7 +2,7 @@
 import './env';
 import express from 'express';
 import { initDb, q } from './db';
-import { PROD, Problem, sameOrigin, endNight, backfillSongCounts, throttle } from './core';
+import { PROD, billingOn, proOn, Problem, sameOrigin, endNight, backfillSongCounts, throttle } from './core';
 import { pub } from './public';
 import { portal } from './portal';
 import { admin, UPLOADS } from './admin';
@@ -10,6 +10,7 @@ import { billing } from './billing';
 import { pages } from './pages';
 import { game } from './quiz';
 import { shows } from './games';
+import { help } from './help';
 
 
 const CSP = ["default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", "font-src 'self' data: https://fonts.gstatic.com",
@@ -21,7 +22,7 @@ app.disable('x-powered-by');
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin'); res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
-  // Only our own scripts may run. Styles and fonts also come from Google Fonts; pictures from this site and the design library.
+  // Only our own scripts may run. Fonts are our own files; a pub's bespoke typeface still comes from Google Fonts. Pictures come from this site and the design library.
   res.setHeader('Content-Security-Policy', CSP);
   if (PROD) res.setHeader('Strict-Transport-Security', 'max-age=15552000');
   next();
@@ -38,6 +39,7 @@ app.use(billing);
 app.use(pub);
 app.use(game);
 app.use(shows);
+app.use(help);
 app.use(portal);
 app.use(admin);
 app.get('/api/health', (req, res) => res.json({ ok: true }));
@@ -65,6 +67,7 @@ const port = Number(process.env.PORT || 3000);
 initDb().then(() => {
   // On the live server only Nginx talks to this, so it listens on the machine's own address and nothing reaches it from outside.
   app.listen(port, process.env.HOST || (PROD ? '127.0.0.1' : '0.0.0.0'), () => console.log(`Yer Up is listening on port ${port}${process.env.DATABASE_URL ? '' : ' (local database in ./data)'}`));
+  if (billingOn() && !proOn()) console.warn('STRIPE_PRICE_PRO is not set: the site says Pro can be chosen at sign-up, but nobody can buy it yet.');
   tidy().catch(console.error);
   backfillSongCounts().catch((e) => console.error('song count backfill failed', e));
   setInterval(() => tidy().catch(console.error), 600e3).unref();

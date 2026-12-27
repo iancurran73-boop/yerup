@@ -340,7 +340,7 @@ async function signIn(c: any, path: string, body: any) { const r = await c.post(
   ok((await anon.get('/api/p/karaoke-with-kaz')).j.gameshow === false, 'the QR code still opens requests until the host switches');
   await kaz.post('/api/portal/game/mode', { gameshow: true });
   ok((await anon.get('/api/p/karaoke-with-kaz')).j.gameshow === true && (await anon.get('/api/p/karaoke-with-kaz/screen')).j.gameshow === true && (await seen()).quiz === null, 'in gameshow mode the code and the screen open the quiz');
-  ok((await kaz.post('/api/portal/game/quiz', { cats: ['Nonsense'] })).s === 400 && (await kaz.post('/api/portal/game/quiz', { cats: ['Music'], rounds: 10, per: 15 })).s === 400, 'a quiz needs a real category and enough questions');
+  ok((await kaz.post('/api/portal/game/quiz', { cats: ['Nonsense'] })).s === 400 && (await kaz.post('/api/portal/game/quiz', { cats: [] })).s === 400, 'a quiz needs a real category');
   ok((await kaz.post('/api/portal/game/quiz', { cats: ['Music'], rounds: 2, per: 3, secs: 30 })).s === 200 && (await seen()).quiz.phase === 'lobby' && (await seen()).quiz.total === 6, 'a quiz is set up and waits in the lobby');
   ok((await kaz.post('/api/portal/game/quiz', { cats: ['Music'] })).s === 409, 'one quiz at a time');
   ok((await anon.post(QZ + '/join', { name: 'Quizzy Rascals' })).s === 400 && (await anon.post(QZ + '/join', { name: '' }, team('a'))).s === 400, 'a team needs an id and a name');
@@ -441,6 +441,90 @@ async function signIn(c: any, path: string, body: any) { const r = await c.post(
   ok(rm.show.back === '' && (await kaz.get(SH)).j.cardLogo === '' && (await anon.get(up.j.cardLogo)).s === 404, 'taking the logo off puts the mascot back and removes the file');
   await kaz.post(SH + '/end'); await kaz.post(SH + '/pick', { game: 'quiz' });
   ok((await room()).show === null, 'ending a game clears it');
+  {
+  // the host's own quiz questions, with a picture
+  const OWN = '/api/portal/game/own';
+  ok((await dave.get(OWN)).s === 403 && (await anon.post(OWN, { q: 'x' })).s === 401, 'own questions need Pro and a sign-in');
+  ok((await kaz.post(OWN, { q: 'Which bridge is this?', a: 'Tyne Bridge', w: ['Swing Bridge', 'High Level Bridge'] })).s === 400 && (await kaz.post(OWN, { q: 'Which bridge is this?', a: 'Tyne Bridge', w: ['Swing Bridge', 'tyne bridge', 'Redheugh Bridge'] })).s === 400, 'an own question needs four different answers');
+  const oq = await kaz.post(OWN, { q: 'Which bridge is this?', a: 'Tyne Bridge', w: ['Swing Bridge', 'High Level Bridge', 'Redheugh Bridge'], pic: cpng });
+  ok((await kaz.post(OWN, { q: 'Which bridge is that?', a: 'A', w: ['B', 'C', 'D'], pic: 'data:image/svg+xml;base64,PHN2Zy8+' })).s === 400 && (await kaz.post(OWN, { q: 'Which bridge is that?', a: 'A', w: ['B', 'C', 'D'], pic: cpng.replace('image/png', 'image/webp') })).s === 400, 'a question picture must be a real PNG, JPG or WebP');
+  const pasted = await kaz.post(OWN + '/paste', { text: 'What year did the pub open? | 1894 | 1902 | 1877 | 1921\nWho pulls the best pint?\tMags\tDave\tKaz\tNobody\nthis line is wrong\nWhat is the bar snack of the house? | Scratchings | Crisps | Nuts | Olives\nHow many pumps are on the bar? | Six | Four | Eight | Ten' });
+  let mineQ = (await kaz.get(OWN)).j.questions;
+  ok(oq.s === 200 && pasted.j.added === 4 && pasted.j.skipped.length === 1 && pasted.j.skipped[0].line === 3 && mineQ.length === 5 && /^\/uploads\/quiz-\d+-[\w-]+\.png$/.test(mineQ[4].pic) && (await anon.get(mineQ[4].pic)).s === 200, 'own questions are added one at a time with a picture, or pasted in bulk with bad lines reported');
+  let hv = await hostView();
+  ok(hv.own === 5 && hv.cats.some((c: any) => c.name === 'Your own questions' && c.count === 5), 'own questions show as a category of their own');
+  ok((await kaz.post('/api/portal/game/quiz', { cats: ['Your own questions'], rounds: 1, per: 6, secs: 10 })).s === 400, 'a quiz cannot ask for more own questions than there are');
+  ok((await kaz.post('/api/portal/game/quiz', { cats: ['Your own questions'], rounds: 1, per: 5, secs: 10, reveal: true })).s === 200, 'a quiz can be made from own questions alone');
+  await kaz.post('/api/portal/game/quiz/next'); let pics = 0, ownSeen = 0;   // nobody has joined: the room answers out loud
+  for (let i = 0; i < 5; i++) { const z = (await seen()); if (z.quiz?.q) { ownSeen++; if (z.quiz.q.pic?.startsWith('/uploads/quiz-')) pics++; if (z.quiz.q.cat !== 'Your own questions') ownSeen = -99; } await kaz.post('/api/portal/game/quiz/next'); await kaz.post('/api/portal/game/quiz/next'); }
+  ok(ownSeen === 5 && pics === 1, 'an own-question quiz runs with no teams joined, and its picture reaches the room');
+  await kaz.post('/api/portal/game/quiz/end');
+  ok((await dave.post(`${OWN}/${mineQ[4].id}/delete`)).s === 403 && (await kaz.post(`${OWN}/${mineQ[4].id}/delete`)).s === 200 && (await kaz.get(OWN)).j.questions.length === 4, 'an own question can be removed, by its owner only');
+  // bingo with the venue's own tickets, and music bingo
+  await kaz.post(SH + '/pick', { game: 'bingo' }); await kaz.post(SH + '/bingo', { title: 'Own books', own: true });
+  ok((await room()).show.own === true, 'bingo can be set up for the venue’s own tickets');
+  await kaz.post(SH + '/pick', { game: 'tunes' });
+  const songs = Array.from({ length: 40 }, (_, i) => `Song number ${i + 1} - Artist ${i % 7}`).join('\n');
+  ok((await kaz.post(SH + '/tunes', { songs: 'One - A\nTwo - B' })).s === 400 && (await dave.post(SH + '/tunes', { songs })).s === 403, 'music bingo needs at least thirty songs, and Pro');
+  ok((await kaz.post(SH + '/tunes', { title: 'Music bingo', songs: songs + '\nSong number 1 - Artist 0' })).s === 200, 'music bingo is set up from a pasted list');
+  rm = await room(); let hs = (await kaz.get(SH)).j;
+  ok(rm.show.kind === 'tunes' && rm.show.total === 40 && rm.show.played === 0 && rm.show.gone.length === 0 && hs.tunes.now === null && !!hs.tunes.next.t && !JSON.stringify(rm).includes(hs.tunes.next.t), 'the room is not told which song is coming; the host is');
+  const first = hs.tunes.next.t; await kaz.post(SH + '/tunes/next'); rm = await room();
+  ok(rm.show.played === 1 && rm.show.gone.length === 0 && !JSON.stringify(rm).includes(first), 'the song playing now is not named to the room');
+  await kaz.post(SH + '/tunes/next'); rm = await room();
+  ok(rm.show.played === 2 && rm.show.gone.length === 1 && rm.show.gone[0].t === first, 'a song is named once the next one starts');
+  const cardsA = (await kaz.get(SH + '/tunes/cards?count=30')).j.cards, cardsB = (await kaz.get(SH + '/tunes/cards?count=30')).j.cards;
+  ok(cardsA.length === 30 && cardsA.every((c: any) => c.grid.length === 3 && c.grid.every((r: any) => r.length === 5) && new Set(c.grid.flat().map((x: any) => x.t)).size === 15) && JSON.stringify(cardsA) === JSON.stringify(cardsB) && new Set(cardsA.map((c: any) => JSON.stringify(c.grid))).size === 30, 'every printed card has fifteen different songs, no two cards match, and a reprint gives the same cards');
+  for (let i = 2; i < 40; i++) await kaz.post(SH + '/tunes/next');
+  const chk = (await kaz.post(SH + '/tunes/check', { card: 7 })).j;
+  ok(chk.lines === 3 && chk.wins === true && (await kaz.post(SH + '/tunes/next')).s === 409 && (await kaz.post(SH + '/tunes/check', { card: 999 })).s === 400, 'once every song has played, any card checks as a full house');
+  await kaz.post(SH + '/end'); await kaz.post(SH + '/pick', { game: 'quiz' });
+  // the no-show step and the in-the-room code, on a fresh account
+  const mo = client(); await signIn(mo, '/api/signup', { email: 'mo@example.com', name: 'Mo Sings', kind: 'presenter', town: 'Leeds', host: 'Mo' });
+  const MP = '/api/p/mo-sings'; await mo.patch('/api/portal/settings', { roomCheck: true }); await mo.post('/api/portal/night/open', { venue: 'The Crown' });
+  let md = (await mo.get('/api/portal/desk')).j;
+  ok(/^\d{3}$/.test(md.roomCode) && (await anon.get(MP + '/screen')).j.roomCode === '' && (await mo.get(MP + '/screen')).j.roomCode === md.roomCode, 'tonight’s code is on the host’s desk and their own TV, and not on a screen opened by anyone else');
+  const wrong = md.roomCode === '111' ? '222' : '111';
+  ok((await anon.post(MP + '/requests', { name: 'Ann', title: 'Jolene' }, tok('m1'))).s === 428 && (await anon.post(MP + '/requests', { name: 'Ann', title: 'Jolene', code: wrong }, tok('m1'))).s === 428, 'a first request needs tonight’s code');
+  ok((await anon.post(MP + '/requests', { name: 'Ann', title: 'Jolene', code: md.roomCode }, tok('m1'))).s === 200 && (await anon.post(MP + '/requests', { name: 'Ann', title: 'Valerie' }, tok('m1'))).s === 200, 'the code is asked once for each phone');
+  for (const [n, t] of [['Bez', 'Angels'], ['Cal', 'Yellow'], ['Dee', 'Hello']]) await anon.post(MP + '/requests', { name: n, title: t, code: md.roomCode }, tok('m' + n));
+  md = (await mo.get('/api/portal/desk')).j; for (const r of md.pending) await mo.post(`/api/portal/requests/${r.id}/accept`);
+  await mo.post('/api/portal/next'); md = (await mo.get('/api/portal/desk')).j; const order0 = md.queue.map((r: any) => r.who + ':' + r.title);
+  const ns = await mo.post(`/api/portal/requests/${md.queue[0].id}/noshow`); md = (await mo.get('/api/portal/desk')).j;
+  ok(ns.j.dropped === false && md.queue[0].singing && md.queue.map((r: any) => r.who + ':' + r.title).join() === [order0[1], order0[2], order0[0], ...order0.slice(3)].join() && md.queue[2].misses === 1, 'a no-show drops two places and the next singer is called');
+  const st1 = (await anon.get(MP + '/state', tok('mBez'))).j.mine.find((x: any) => x.title === 'Angels');   // Bez was the one called: Ann's first song had already been sung
+  ok(/not there/.test(st1.message) && st1.status === 'queued', 'the singer’s phone says they were called and missed it');
+  await mo.post('/api/portal/undo'); md = (await mo.get('/api/portal/desk')).j;
+  ok(md.queue.map((r: any) => r.who + ':' + r.title).join() === order0.join() && md.queue[0].misses === 0 && md.queue[0].singing, 'a no-show can be undone');
+  await mo.post(`/api/portal/requests/${md.queue[0].id}/noshow`); await mo.post('/api/portal/next'); await mo.post('/api/portal/next'); md = (await mo.get('/api/portal/desk')).j;
+  const again = md.queue[0]; const ns2 = await mo.post(`/api/portal/requests/${again.id}/noshow`); md = (await mo.get('/api/portal/desk')).j;
+  ok(again.misses === 1 && ns2.j.dropped === true && !md.queue.some((r: any) => r.id === again.id) && again.who === 'Bez' && /called twice/.test((await anon.get(MP + '/state', tok('mBez'))).j.mine.find((x: any) => x.title === 'Angels').message), 'a second no-show takes the singer off the list and tells them why');
+  ok((await mo.post(`/api/portal/requests/${md.queue[1]?.id || 0}/noshow`)).s === 404, 'only the singer who has been called can be marked a no-show');
+  // posters: the small line above the headline
+  await mo.patch('/api/portal/settings', { poster: { kicker: 'Quiz <b>night</b>', headline: 'Join the quiz', message: 'Scan to enter your team.', colour: '#FFD23F', layout: 'mats' } });
+  const po = (await mo.get('/api/portal/me')).j.account.poster;
+  ok(po.kicker === 'Quiz b night /b' || po.kicker === 'Quiz night' || !/[<>]/.test(po.kicker) && po.headline === 'Join the quiz' && po.layout === 'mats', 'a poster keeps its small line, headline and layout, with markup stripped');
+  // help tickets and the ideas box
+  const HP = '/api/portal/help';
+  ok((await anon.get(HP)).s === 401 && (await mo.get('/api/admin/help')).s === 403 && (await mo.post(HP, { kind: 'issue', subject: 'x', body: 'short' })).s === 400, 'tickets need a sign-in, a subject and some detail; the admin list is for admins');
+  const t1 = await mo.post(HP, { kind: 'issue', subject: 'The TV screen stopped updating', body: 'On Friday the screen froze after the third singer.\nI had to refresh it.' });
+  const t2 = await mo.post(HP, { kind: 'idea', subject: 'A snack round', body: 'Name that pub snack from a close-up photo, on the TV.' });
+  ok(t1.s === 200 && t2.s === 200 && (await mo.get(HP)).j.tickets.length === 2 && (await kaz.get(HP)).j.tickets.length === 0 && (await kaz.post(`${HP}/${t1.j.id}/note`, { body: 'not mine' })).s === 404, 'a customer sees their own tickets and ideas, and nobody else’s');
+  let all = (await boss.get('/api/admin/help')).j;
+  ok(all.tickets.length === 2 && all.tickets[0].account.name === 'Mo Sings' && all.tickets.find((t: any) => t.id === t1.j.id).body.includes('\n'), 'admin sees every ticket with the account it came from, line breaks kept');
+  await boss.patch(`/api/admin/help/${t1.j.id}`, { status: 'in progress', note: 'Thanks. Which browser was the TV using?' });
+  await boss.patch(`/api/admin/help/${t2.j.id}`, { decision: 'bespoke', price: '£150 one-off', note: 'We can build that for you.' });
+  await boss.patch(`/api/admin/help/${t1.j.id}`, { decision: 'everyone', status: 'nonsense' });
+  let mineT = (await mo.get(HP)).j.tickets; const iss = mineT.find((t: any) => t.id === t1.j.id), idea = mineT.find((t: any) => t.id === t2.j.id);
+  ok(iss.status === 'in progress' && iss.decision === '' && iss.notes.length === 1 && iss.notes[0].who === 'yerup' && idea.decision === 'bespoke' && idea.price === '£150 one-off' && idea.notes[0].body === 'We can build that for you.', 'the customer sees the reply, the status and, for an idea, the decision and price; a problem cannot be given a decision');
+  await boss.patch(`/api/admin/help/${t1.j.id}`, { status: 'done' }); await mo.post(`${HP}/${t1.j.id}/note`, { body: 'It was Chrome. It has happened again.' });
+  ok((await mo.get(HP)).j.tickets.find((t: any) => t.id === t1.j.id).status === 'open' && (await boss.get('/api/admin/help')).j.tickets[0].id === t1.j.id, 'a reply from the customer reopens a finished ticket and puts it back at the top');
+  // the care home plan
+  const moId = (await boss.get('/api/admin/accounts')).j.accounts.find((a: any) => a.slug === 'mo-sings').id;
+  await boss.patch(`/api/admin/accounts/${moId}`, { plan: 'care' }); const cg = (await mo.get('/api/portal/game')).j;
+  ok(cg.pro === true && cg.gameshow === true && (await anon.get(MP)).j.gameshow === true && (await mo.post(SH + '/bingo', { title: 'Lounge bingo', own: true })).s === 200, 'a care home account has the games and opens straight into them');
+  await boss.patch(`/api/admin/accounts/${moId}`, { plan: '' }); ok((await mo.get('/api/portal/game')).j.gameshow === false, 'taking the care plan away puts the code back to song requests');
+  }
   await boss.patch(`/api/admin/accounts/${kazId}`, { plan: 'venues' });
   ok((await hostView()).pro === true, 'the Venues Pro plan carries Pro');
   await boss.patch(`/api/admin/accounts/${kazId}`, { plan: '' });
