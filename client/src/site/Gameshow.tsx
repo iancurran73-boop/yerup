@@ -26,7 +26,7 @@ export default function GameshowPage() {
         <section className="gs-hero">
           <h1>Quiz night. Bingo night.<br />Same code, same screen.</h1>
           <p className="gs-lede">Yer Up Pro turns the QR code on your tables into a quiz, a bingo hall, music bingo, a prize wheel, a numbers draw or a game of higher or lower. One tap in your portal switches from song requests to gameshow mode, and one tap switches back.</p>
-          <div className="gs-acts"><a className="gs-cta big" href="/signup">Start your free month</a><span>Pro is £14.99 a month. Sign up on the £4.99 plan first, then email us and we switch Pro on.</span></div>
+          <div className="gs-acts"><a className="gs-cta big" href="/signup?plan=pro">Start your free month</a><span>Pro is £14.99 a month after your free month. You add a card to start, and nothing is taken for 30 days.</span></div>
           <img className="gs-shot" src="/shots/bingo.webp" width="1280" height="676" alt="The pub TV during a bingo game: the last ball called and the board of ninety numbers." />
         </section>
         <section id="games" className="gs-games">
@@ -44,7 +44,7 @@ export default function GameshowPage() {
         <section id="plans" className="gs-plans">
           <h2>Start small. Add the games when you want them.</h2>
           <div className="gs-grid">{PLANS.map((p) => <div key={p.name} className={'gs-plan' + (p.hot ? ' hot' : '')}><h3>{p.name}</h3><p className="gs-price"><b>{p.price}</b> {p.note}</p><ul>{p.pts.map((x) => <li key={x}>{x}</li>)}</ul></div>)}</div>
-          <p className="gs-small">To get Pro or Venues Pro, sign up on the £4.99 plan, then email <a href="mailto:hello@yerup.co.uk">hello@yerup.co.uk</a> and we switch it on. First month free: you add a card to start, and nothing is taken for 30 days. Cancel any time. Singers and players never pay and never sign up. Sold by Ian Curran trading as Yerup; no VAT is charged.</p>
+          <p className="gs-small">Choose Pro when you sign up, or switch to it later under Plan and billing. For Venues Pro, email <a href="mailto:hello@yerup.co.uk">hello@yerup.co.uk</a> and we set up your venues. First month free: you add a card to start, and nothing is taken for 30 days. Cancel any time. Singers and players never pay and never sign up. Sold by Ian Curran trading as Yerup; no VAT is charged.</p>
           <a className="gs-cta big" href="/signup">Start your free month</a>
         </section>
       </main>

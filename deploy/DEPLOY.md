@@ -48,6 +48,8 @@ Prompts: `Mac$` is Terminal on your Mac, `root#` is the server after `ssh probar
 - `SMTP_*`, `MAIL_FROM`: sign-in links are emailed once these are set.
 - `STRIPE_*`: billing. Left empty, new accounts get a free month with no card and nothing is charged.
   `STRIPE_PRICE_BEERMATS`, `BEERMATS_PRICE`, `BEERMATS_QTY`: the printed beer mat offer. Hidden while the first is empty.
+  `STRIPE_PRICE_PRO`: Pro, a monthly recurring price of £14.99. Set it before releasing the version that sells Pro.
+  `STRIPE_PRICE_VENUES`: Venues Pro, a monthly recurring price of £24.99. Optional.
   Webhook address: `https://yerup.co.uk/api/stripe/webhook`. Events: `checkout.session.completed`,
   `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`.
 

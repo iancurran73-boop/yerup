@@ -34,7 +34,7 @@ admin.get('/api/admin/accounts', wrap(async (req, res) => {
     from accounts a order by a.id desc`);
   const accounts = rows.map((row) => { const { stripe_customer, stripe_subscription, ...a } = row; return { ...a, hasCard: !!stripe_subscription, standing: standing(row) }; });
   const paying = accounts.filter((a) => a.status === 'active' || a.status === 'pastdue');
-  res.json({ accounts, fonts: FONTS, price: PRICE, billingOn: billingOn(), yearly: Math.round(paying.reduce((n, a) => n + (a.billing_interval === 'yearly' ? PRICE.yearly : PRICE.monthly * 12), 0)) });
+  res.json({ accounts, fonts: FONTS, price: PRICE, billingOn: billingOn(), yearly: Math.round(paying.reduce((n, a) => n + (a.pro_billed ? (a.plan === 'venues' ? PRICE.venues : PRICE.pro) * 12 : a.billing_interval === 'yearly' ? PRICE.yearly : PRICE.monthly * 12), 0)) });
 }));
 
 /* Set an account up for someone. They sign in at /login with the email given here. */

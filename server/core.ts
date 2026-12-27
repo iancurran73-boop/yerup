@@ -10,7 +10,7 @@ export const APP_URL = (process.env.APP_URL || 'http://localhost:5173').replace(
 export const PROD = process.env.NODE_ENV === 'production' || APP_URL.startsWith('https://');
 /* On a developer's own machine, with no email set up, the sign-in link is handed back to the page. Never anywhere else. */
 export const devLinks = () => !PROD && !process.env.SMTP_HOST && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(APP_URL);
-export const PRICE = { monthly: 4.99, yearly: 49, branding: 100 };
+export const PRICE = { monthly: 4.99, yearly: 49, branding: 100, pro: 14.99, venues: 24.99 };
 /* Printed beer mats, sold as an extra. Off until STRIPE_PRICE_BEERMATS is set. The amount shown must match that Stripe price. */
 export const MATS = { qty: Number(process.env.BEERMATS_QTY) || 500, price: Number(process.env.BEERMATS_PRICE) || 35 };
 export const matsOn = () => !!process.env.STRIPE_SECRET_KEY && !!process.env.STRIPE_PRICE_BEERMATS;
@@ -170,6 +170,8 @@ export function inTurn<T>(accountId: number, fn: () => Promise<T>): Promise<T> {
 /* The early bird price is on until EARLY_BIRD=off is set. Accounts made while it is on are marked, so the promise can be kept. */
 export const earlyBird = () => process.env.EARLY_BIRD !== 'off';
 export const billingOn = () => !!process.env.STRIPE_SECRET_KEY;
+/* Pro can be bought by card once its Stripe price is set. Until then it is switched on by hand in /admin. */
+export const proOn = () => billingOn() && !!process.env.STRIPE_PRICE_PRO;
 /* Whether singers may send requests, and the label shown for the account. */
 export function standing(a: any) {
   const now = Date.now(), overdueDays = a.overdue_since ? (now - new Date(a.overdue_since).getTime()) / 864e5 : 0;

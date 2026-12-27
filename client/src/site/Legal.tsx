@@ -75,7 +75,8 @@ function Terms() {
       <h2>Price and payment</h2>
       <ul>
         <li>£4.99 a month or £49 a year. VAT is not charged, because the business is not registered for VAT.</li>
-        <li>Yer Up Pro is £14.99 a month, or £24.99 a month for up to three venues. You ask for it by email and we switch it on.</li>
+        <li>Yer Up Pro is £14.99 a month, or £24.99 a month for up to three venues. You can choose Pro when you sign up, or switch to it later under Plan and billing. For more than one venue, email us and we set it up.</li>
+        <li>If you switch to Pro during a paid month, the extra for the rest of that month goes on your next bill. If you pay yearly, Pro is paid monthly from the day you switch, and what is left of your year comes off your Pro bills. If you leave Pro, the games switch off straight away and what is left of that month comes off your next bill.</li>
         <li>Your first month is free, on Pro as well as the £4.99 plan. We take your card details when you sign up and take the first payment when the free month ends, unless you cancel before then.</li>
         <li>After that the subscription renews each month or each year until you cancel.</li>
         <li>If a payment fails we will email you. If it is still unpaid after 7 days, your singer page is switched off until it is paid.</li>
