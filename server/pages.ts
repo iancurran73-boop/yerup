@@ -26,6 +26,7 @@ const FIXED: Record<string, Head> = {
   '/privacy': { title: 'Privacy · Yer Up', about: 'What Yer Up keeps about singers, presenters and pubs, why, and for how long.', at: '/privacy' },
   '/terms': { title: 'Terms · Yer Up', about: 'The terms for using Yer Up, for karaoke, song requests and game nights in pubs.', at: '/terms' },
   '/gameshow': { title: 'Gameshow nights: quiz, bingo and more · Yer Up Pro', about: 'Yer Up Pro turns the QR code on your tables into a quiz, UK 90-ball bingo, a prize wheel, a numbers draw or higher or lower, on your own TV. £14.99 a month.', at: '/gameshow' },
+  '/care-homes': { title: 'Bingo, quizzes and games for care homes · Yer Up', about: 'Bingo, quizzes with your own photo rounds, music bingo and higher or lower on the lounge TV, run from one laptop. £4.99 a month for care homes and day centres.', at: '/care-homes' },
   '/login': { title: 'Sign in · Yer Up', about: 'Sign in to your Yer Up desk.', at: '/login' },
   '/signup': { title: 'Start your free month · Yer Up', about: HOME.about, at: '/signup' },
   '/portal': { title: 'Yer Up', about: 'Your Yer Up desk.', hide: true },

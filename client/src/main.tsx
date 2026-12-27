@@ -1,6 +1,7 @@
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App, { type Ready } from './App';
+import './styles/fonts.css';
 
 const root = document.getElementById('root')!;
 const page = (ready: Ready) => <BrowserRouter><App ready={ready} /></BrowserRouter>;

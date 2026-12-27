@@ -30,6 +30,9 @@ export const ordinal = (n: number) => { const s = ['th', 'st', 'nd', 'rd'], v = 
 export const slugify = (s: string) => clean(s, 40).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 const BAD = (process.env.BLOCKED_WORDS || 'fuck,cunt,shit,wank,twat,nigg,fagg,rapist,nazi').split(',').map((w) => w.trim()).filter(Boolean);
+/* For song titles: checked a word at a time, so a real title is not refused because two harmless words run together ("Push It").
+   Letters spelled out with spaces between them are joined back up first, so that trick still fails. */
+export const rudeTitle = (s: string) => { const words: string[] = []; let run = ''; for (const w of String(s).split(/\s+/)) { if (w.replace(/[^a-zA-Z]/g, '').length <= 1) run += w; else { if (run) { words.push(run); run = ''; } words.push(w); } } if (run) words.push(run); return words.some((w) => rude(w)); };
 export const rude = (s: string) => { const t = s.toLowerCase().replace(/[^a-z]/g, ''); return BAD.some((w) => t.includes(w)); };
 
 export class Problem extends Error { constructor(public status: number, message: string) { super(message); } }
@@ -423,6 +426,13 @@ export const MODES = ['karaoke', 'disco', 'mixed'];
 export const listPlay = (nightId: number) => q("select * from requests where night_id = $1 and play and status = 'queued' order by ord asc, id asc", [nightId]);
 /* The request on now: the last one marked as playing, for five minutes. */
 export const nowPlaying = (nightId: number) => one("select * from requests where night_id = $1 and play and status = 'done' and decided_at > now() - interval '5 minutes' order by decided_at desc, id desc limit 1", [nightId]);
+/* The singer was called and was not there: tell their phone they have dropped two places. */
+export async function tellMissed(acc: any, r: any) {
+  if (!r.singer_id) return;
+  const subs = await q('select * from push_subs where singer_id = $1', [r.singer_id]); if (!subs.length) return;
+  await pushKey();
+  for (const sub of subs) pusher!(sub, { title: 'We called you up', body: `You missed your turn for ${r.title}. You are back in the list, two songs down.`, url: `/${acc.slug}`, tag: 'yu-miss-' + r.id }).catch(async (e: any) => { if (e?.statusCode === 404 || e?.statusCode === 410) await q('delete from push_subs where id = $1', [sub.id]); });
+}
 export async function tellPlayed(accountId: number, r: any) {
   if (!r.singer_id) return;
   const subs = await q('select * from push_subs where singer_id = $1', [r.singer_id]); if (!subs.length) return;

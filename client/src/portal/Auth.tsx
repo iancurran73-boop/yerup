@@ -41,7 +41,7 @@ export default function Auth({ mode }: { mode: 'login' | 'signup' }) {
         ) : (
           <form onSubmit={go} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <h1>{mode === 'login' ? 'Sign in' : 'Start your free month'}</h1>
-            {mode === 'signup' && <p className="mut">Karaoke song requests from your singers' phones. £4.99 a month or £49 a year after the free month. That is the early bird price, and it stays yours for as long as you keep your subscription. Cancel any time.</p>}
+            {mode === 'signup' && <p className="mut">Karaoke lists and song requests from your customers' own phones, with quiz, bingo and games nights when you add Pro. £4.99 a month or £49 a year after the free month. That is the early bird price, and it stays yours for as long as you keep your subscription. Cancel any time.</p>}
             {expired && <p className="banner warn">That link has expired or was already used. Ask for a new one.</p>}
             {mode === 'signup' && (
               <>

@@ -1,11 +1,13 @@
 /* The pub TV screen. Sized in viewport units so it fills any screen, from a laptop to a 4K telly. */
 html,body,#root{height:100%}
 body{margin:0;overflow:hidden}
-.tv{height:100vh;width:100vw;display:flex;flex-direction:column;padding:3.2vh 3.4vw 2.2vh;box-sizing:border-box;font-family:'Inter Tight',-apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+.tv{height:100vh;width:100vw;display:flex;flex-direction:column;padding:3.2vh 3.4vw 2.2vh;box-sizing:border-box;font-family:'Inter Tight Variable','Inter Tight',-apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
 .tv *{box-sizing:border-box;margin:0}
 .tv-top{display:flex;align-items:baseline;gap:1.2vw;font-size:2.4vw;letter-spacing:-.02em}
 .tv-top b{font-weight:800}
 .tv-top span{opacity:.75;font-weight:600}
+.tv-top .tv-code{margin-left:auto;opacity:1;font-size:1.8vw;display:flex;align-items:baseline;gap:.8vw}
+.tv-top .tv-code b{font-size:3.2vw;letter-spacing:.08em;font-variant-numeric:tabular-nums}
 .tv-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 28vw;gap:3.4vw;align-items:center}
 .tv-list{min-width:0;display:flex;flex-direction:column;gap:4vh}
 .tv-lbl{display:inline-block;font-size:1.5vw;font-weight:800;text-transform:uppercase;letter-spacing:.08em;background:var(--acc);color:var(--on);padding:.5vw 1vw;border-radius:99px}

@@ -23,6 +23,7 @@ export default function Home() {
       images={__OWN_PICTURES__ ? "/rota/" : undefined}
       onCta={(what) => {
         if (what === "login") location.href = "/login";
+        else if (what === "Yer Up Pro") location.href = "/gameshow";
         else if (what === "Pub" || what === "Pub, your own look") location.href = "/signup?kind=pub";
         else location.href = "/signup";
       }}

@@ -5,7 +5,7 @@ import { QuizDesk } from './Quiz';
 import { Mascot } from '../lib/mascots';
 import '../styles/game.css';
 
-const NAMES: Record<string, string> = { quiz: 'Quiz', bingo: 'Bingo', wheel: 'Wheel', draw: 'Numbers draw', cards: 'Higher or lower' };
+const NAMES: Record<string, string> = { quiz: 'Quiz', bingo: 'Bingo', wheel: 'Wheel', draw: 'Numbers draw', cards: 'Higher or lower', tunes: 'Music bingo' };
 const PLAYING = ['', 'One line', 'Two lines', 'Full house'];
 const CALLS: Record<number, string> = { 1: "Kelly's eye", 2: 'One little duck', 3: 'Cup of tea', 4: 'Knock at the door', 5: 'Man alive', 7: 'Lucky seven', 8: 'Garden gate', 9: "Doctor's orders", 11: 'Legs eleven', 13: 'Unlucky for some', 16: 'Sweet sixteen', 21: 'Key of the door', 22: 'Two little ducks', 33: 'All the threes', 44: 'All the fours', 45: 'Halfway there', 50: 'Half a century', 55: 'All the fives', 66: 'Clickety click', 77: 'All the sevens', 88: 'All the eights', 90: 'Top of the shop' };
 const WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
@@ -40,13 +40,14 @@ export function Gameshow(ctx: any) {
     {game === 'quiz' && <QuizDesk {...ctx} bare />}
     {game === 'bingo' && <BingoDesk show={s.show?.kind === 'bingo' ? s.show : null} act={act} />}
     {game === 'wheel' && <WheelDesk show={s.show?.kind === 'wheel' ? s.show : null} act={act} log={s.log} />}
+    {game === 'tunes' && <TunesDesk show={s.show?.kind === 'tunes' ? s.show : null} act={act} host={s.tunes} songs={s.songs} />}
     {game === 'draw' && <DrawDesk show={s.show?.kind === 'draw' ? s.show : null} act={act} log={s.log} />}
     {game === 'cards' && <CardsDesk show={s.show?.kind === 'cards' ? s.show : null} act={act} log={s.log} cardLogo={s.cardLogo} mascot={s.mascot} />}
   </>);
 }
 
 function BingoDesk({ show, act }: any) {
-  const [title, setTitle] = useState(''), [auto, setAuto] = useState(0), [voice, setVoice] = useState(() => store.get('yu-bingo-voice') !== 'off'), [ticket, setTicket] = useState(''), [res, setRes] = useState<any>(null), [strips, setStrips] = useState(10);
+  const [title, setTitle] = useState(''), [auto, setAuto] = useState(0), [voice, setVoice] = useState(() => store.get('yu-bingo-voice') !== 'off'), [ticket, setTicket] = useState(''), [res, setRes] = useState<any>(null), [strips, setStrips] = useState(10), [own, setOwn] = useState(false), [claim, setClaim] = useState('');
   const called: number[] = show?.called || [], last = called[called.length - 1];
   const call = useCallback(async () => { const r = await act('/api/portal/show/bingo/call'); if (r?.number && voice) say(callOf(r.number)); }, [act, voice]);
   const ref = useRef(call); ref.current = call;
@@ -54,26 +55,78 @@ function BingoDesk({ show, act }: any) {
   if (!show) return (
     <section className="panel gm-desk"><h3>Bingo, UK 90-ball</h3>
       <p>Numbers 1 to 90, called one at a time in a random order with the balls on your TV. Print your tickets once the game is set up: each game has its own.</p>
-      <form className="gm-row" onSubmit={(e) => { e.preventDefault(); act('/api/portal/show/bingo', { title }, 'Bingo is set up. Print the tickets, then call the first number.'); }}>
+      <form className="gm-row" onSubmit={(e) => { e.preventDefault(); act('/api/portal/show/bingo', { title, own }, own ? 'Bingo is set up for your own tickets. Call the first number.' : 'Bingo is set up. Print the tickets, then call the first number.'); }}>
         <label>Name on the screen<input className="field" value={title} maxLength={40} onChange={(e) => setTitle(e.target.value)} placeholder="Friday bingo" /></label><button className="btn a">Set up a game</button></form>
+      <label className="tick"><input type="checkbox" checked={own} onChange={(e) => setOwn(e.target.checked)} />We use our own bingo tickets or books. Yer Up just calls the numbers and shows them on the TV.</label>
     </section>);
   return (
     <section className="panel gm-desk gm-run">
       <p className="gm-where">{called.length ? `${called.length} of 90 called. Last number: ${last}, "${callOf(last)}".` : 'Eyes down. Nothing called yet.'} Playing for: {PLAYING[show.playing].toLowerCase()}.</p>
       <div className="gm-btns">
         <button className="btn a" disabled={called.length >= 90} onClick={() => call()}>Call the next number</button>
-        <label className="gm-inline">Call by itself<select className="field" value={auto} onChange={(e) => setAuto(+e.target.value)}><option value={0}>Off</option><option value={4}>Every 4 seconds</option><option value={6}>Every 6 seconds</option><option value={8}>Every 8 seconds</option><option value={10}>Every 10 seconds</option></select></label>
+        <label className="gm-inline">Call by itself<select className="field" value={auto} onChange={(e) => setAuto(+e.target.value)}><option value={0}>Off</option><option value={4}>Every 4 seconds</option><option value={6}>Every 6 seconds</option><option value={8}>Every 8 seconds</option><option value={10}>Every 10 seconds</option><option value={15}>Every 15 seconds</option><option value={20}>Every 20 seconds</option></select></label>
         <button className="btn k s" aria-pressed={voice} onClick={() => { const v = !voice; setVoice(v); store.set('yu-bingo-voice', v ? 'on' : 'off'); if (v) say('Voice on'); }}>{voice ? 'Voice on' : 'Voice off'}</button>
       </div>
       <div className="seg" role="group" aria-label="Playing for">{[1, 2, 3].map((n) => <button key={n} aria-pressed={show.playing === n} onClick={() => act('/api/portal/show/bingo/playing', { playing: n })}>{PLAYING[n]}</button>)}</div>
-      <form className="gm-row" onSubmit={(e) => { e.preventDefault(); act('/api/portal/show/bingo/check', { ticket }).then((r: any) => setRes(r || null)); }}>
-        <label>Check a ticket<input className="field" value={ticket} onChange={(e) => setTicket(e.target.value)} placeholder="12-4" inputMode="numeric" /></label><button className="btn k s">Check</button></form>
-      {res && <div className="gm-check" role="status"><b>{res.wins ? `Ticket ${res.ticket} wins: ${res.lines === 3 ? 'a full house' : res.lines === 2 ? 'two lines' : 'one line'}.` : `Ticket ${res.ticket} has ${res.lines} ${res.lines === 1 ? 'line' : 'lines'}. Not a winner for ${PLAYING[show.playing].toLowerCase()}.`}</b>
+      {show.own && (() => { const nums = (claim.match(/\d+/g) || []).map(Number).filter((n) => n >= 1 && n <= 90), not = nums.filter((n) => !called.includes(n)); return (<div className="gm-row"><label>Check a claim: type the numbers on the line or ticket<input className="field" value={claim} onChange={(e) => setClaim(e.target.value)} placeholder="4 17 33 58 72" inputMode="numeric" /></label>
+        {nums.length > 0 && <b className="gm-claim" role="status">{not.length ? `Not called yet: ${not.join(', ')}` : `All ${nums.length} have been called.`}</b>}</div>); })()}
+      {!show.own && <form className="gm-row" onSubmit={(e) => { e.preventDefault(); act('/api/portal/show/bingo/check', { ticket }).then((r: any) => setRes(r || null)); }}>
+        <label>Check a ticket<input className="field" value={ticket} onChange={(e) => setTicket(e.target.value)} placeholder="12-4" inputMode="numeric" /></label><button className="btn k s">Check</button></form>}
+      {!show.own && res && <div className="gm-check" role="status"><b>{res.wins ? `Ticket ${res.ticket} wins: ${res.lines === 3 ? 'a full house' : res.lines === 2 ? 'two lines' : 'one line'}.` : `Ticket ${res.ticket} has ${res.lines} ${res.lines === 1 ? 'line' : 'lines'}. Not a winner for ${PLAYING[show.playing].toLowerCase()}.`}</b>
         <table className="gm-ticket"><tbody>{res.grid.map((row: number[], i: number) => <tr key={i}>{row.map((n, j) => <td key={j} className={n ? (called.includes(n) ? 'hit' : 'miss') : ''}>{n || ''}</td>)}</tr>)}</tbody></table></div>}
-      <div className="gm-row"><label>Strips of six to print<input className="field" type="number" min={1} max={50} value={strips} onChange={(e) => setStrips(+e.target.value)} /></label><a className="btn k s" href={`/portal?tickets=${strips}`} target="_blank" rel="noopener">Print tickets</a>
+      <div className="gm-row">{!show.own && <><label>Strips of six to print<input className="field" type="number" min={1} max={50} value={strips} onChange={(e) => setStrips(+e.target.value)} /></label><a className="btn k s" href={`/portal?tickets=${strips}`} target="_blank" rel="noopener">Print tickets</a></>}
         <button className="btn k s" onClick={() => { if (window.confirm?.('End this game? Its tickets stop working.') !== false) act('/api/portal/show/end', {}, 'Game ended.'); }}>End the game</button></div>
       <div className="gm-called">{called.slice().reverse().map((n) => <Ball key={n} n={n} />)}</div>
     </section>);
+}
+
+/* ---------- music bingo ---------- */
+const songName = (s: any) => (s ? `${s.t}${s.a ? `, ${s.a}` : ''}` : '');
+function TunesDesk({ show, act, host, songs }: any) {
+  const [title, setTitle] = useState(''), [list, setList] = useState(''), [reveal, setReveal] = useState(true), [n, setN] = useState(50), [card, setCard] = useState(''), [res, setRes] = useState<any>(null), [count, setCount] = useState(30);
+  const lines = list.split('\n').filter((l) => l.trim()).length;
+  if (!show) return (
+    <section className="panel gm-desk"><h3>Music bingo</h3>
+      <p>Bingo with songs in place of numbers. You bring the list and play the songs on your own equipment; Yer Up makes the cards, tells you which song to play next and checks a winning card. Each card holds fifteen songs in three lines of five. Yer Up plays no music and takes no stakes.</p>
+      <form className="gm-setup" onSubmit={(e) => { e.preventDefault(); act('/api/portal/show/tunes', { title, songs: list, reveal }, 'Music bingo is set up. Print the cards, then play the first song.'); }}>
+        <label>Name on the screen<input className="field" value={title} maxLength={40} onChange={(e) => setTitle(e.target.value)} placeholder="80s music bingo" /></label>
+        <label className="gm-paste">Tonight’s songs, one a line, as Title - Artist. 30 to 100 songs; 50 makes a good game.
+          <textarea className="field" rows={8} value={list} onChange={(e) => setList(e.target.value)} placeholder={'Dancing Queen - ABBA\nTake On Me - a-ha\nGold - Spandau Ballet'} /></label>
+        <label className="tick"><input type="checkbox" checked={reveal} onChange={(e) => setReveal(e.target.checked)} />Show each song’s name on the TV once the next one starts, so nobody argues about what it was.</label>
+        <div className="gm-btns"><button className="btn a" disabled={lines < 30}>Set up with these {lines} songs</button>
+          {songs >= 30 && <><label className="gm-inline">or draw<input className="field" type="number" min={30} max={Math.min(100, songs)} value={Math.min(n, songs)} onChange={(e) => setN(+e.target.value)} />from your song list</label>
+            <button type="button" className="btn k s" onClick={() => act('/api/portal/show/tunes', { title, fromList: n, reveal }, 'Music bingo is set up from your song list. Print the cards, then play the first song.')}>Use my song list</button></>}</div>
+      </form>
+    </section>);
+  return (
+    <section className="panel gm-desk gm-run">
+      <p className="gm-where">{show.played ? `Song ${show.played} of ${show.total}.` : `${show.total} songs ready. Nothing played yet.`} Playing for: {PLAYING[show.playing].toLowerCase()}.</p>
+      <div className="gm-tunes">
+        <div><span className="lab">Playing now</span><b>{host?.now ? songName(host.now) : 'Nothing yet'}</b></div>
+        <div><span className="lab">Cue up next</span><b>{host?.next ? songName(host.next) : 'That was the last song'}</b></div>
+      </div>
+      <div className="gm-btns"><button className="btn a" disabled={!host?.next} onClick={() => act('/api/portal/show/tunes/next')}>{show.played ? 'I’m playing the next song' : 'I’m playing the first song'}</button></div>
+      <div className="seg" role="group" aria-label="Playing for">{[1, 2, 3].map((k) => <button key={k} aria-pressed={show.playing === k} onClick={() => act('/api/portal/show/tunes/playing', { playing: k })}>{PLAYING[k]}</button>)}</div>
+      <form className="gm-row" onSubmit={(e) => { e.preventDefault(); act('/api/portal/show/tunes/check', { card }).then((r: any) => setRes(r || null)); }}>
+        <label>Check a card<input className="field" value={card} onChange={(e) => setCard(e.target.value)} placeholder="17" inputMode="numeric" /></label><button className="btn k s">Check</button></form>
+      {res && <div className="gm-check" role="status"><b>{res.wins ? `Card ${res.card} wins: ${res.lines === 3 ? 'a full house' : res.lines === 2 ? 'two lines' : 'one line'}.` : `Card ${res.card} has ${res.lines} ${res.lines === 1 ? 'line' : 'lines'}. Not a winner for ${PLAYING[show.playing].toLowerCase()}.`}</b>
+        <table className="gm-ticket gm-tunecheck"><tbody>{res.grid.map((row: any[], i: number) => <tr key={i}>{row.map((s, j) => <td key={j} className={s.hit ? 'hit' : 'miss'}>{s.t}</td>)}</tr>)}</tbody></table></div>}
+      <div className="gm-row"><label>Cards to print<input className="field" type="number" min={1} max={120} value={count} onChange={(e) => setCount(+e.target.value)} /></label><a className="btn k s" href={`/portal?cards=${count}`} target="_blank" rel="noopener">Print cards</a>
+        <button className="btn k s" onClick={() => { if (window.confirm?.('End this game? Its cards stop working.') !== false) act('/api/portal/show/end', {}, 'Game ended.'); }}>End the game</button></div>
+    </section>);
+}
+/* The printed cards: three to an A4 page. */
+export function TuneCards({ count }: { count: number }) {
+  const [d, setD] = useState<any>(null), [err, setErr] = useState('');
+  useEffect(() => { get(`/api/portal/show/tunes/cards?count=${Math.max(1, Math.min(120, count || 30))}`).then(setD, (e) => setErr(e.message || 'Set up a music bingo game first.')); }, [count]);
+  if (err) return <p className="tk-msg">{err}</p>;
+  if (!d) return <p className="tk-msg" aria-busy="true">Making your cards.</p>;
+  const pages: any[][] = []; for (let i = 0; i < d.cards.length; i += 3) pages.push(d.cards.slice(i, i + 3));
+  return (<div className="tk">
+    <div className="tk-bar"><b>{d.cards.length} cards</b><button onClick={() => window.print()}>Print</button><span>Three cards to a page. Cut along the gaps. Every card is different.</span></div>
+    {pages.map((pg, k) => <section className="tk-page tc-page" key={k}>{pg.map((c: any) => <div className="tc-card" key={c.n}><h1>{d.title}<span>Card {c.n}</span></h1>
+      <table><tbody>{c.grid.map((row: any[], r: number) => <tr key={r}>{row.map((s, j) => <td key={j}><b>{s.t}</b>{s.a && <i>{s.a}</i>}</td>)}</tr>)}</tbody></table><p>Mark a song when you hear it. Powered by Yer Up</p></div>)}</section>)}
+  </div>);
 }
 
 function WheelDesk({ show, act, log }: any) {
@@ -202,6 +255,11 @@ export function ShowScreen({ slug, d }: { slug: string; d: any }) {
         <h1 className="gm-callout">{s.done ? 'Those are your numbers' : s.shown.length ? `${s.count - s.shown.length} to come` : 'The draw is about to start'}</h1>
         {s.past?.length > 1 && <p className="gm-sub">Last draw: {s.past[1].numbers.join(', ')}</p>}
       </main>}
+      {s?.kind === 'tunes' && kind === 'tunes' && <main className="gm-tunestv">
+        <div className="gm-eq" aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <i key={i} style={{ ['--i' as any]: i }} className={s.played ? 'on' : ''} />)}</div>
+        <div className="gm-tunesnow"><p className="gm-lab">Playing for {PLAYING[s.playing].toLowerCase()}</p><h1 className="gm-callout" key={s.played}>{s.played ? `Song ${s.played}` : 'Ears open'}</h1><p className="gm-sub">{s.played ? `of ${s.total}. Know it? Mark your card.` : 'Mark a song on your card when you hear it.'}</p></div>
+        {s.reveal && s.gone.length > 0 && <ol className="gm-gone">{s.gone.slice(0, 7).map((g: any, i: number) => <li key={s.played - 1 - i} style={{ ['--i' as any]: i }}><span>{s.played - 1 - i}</span><b>{g.t}</b>{g.a && <i>{g.a}</i>}</li>)}</ol>}
+      </main>}
       {s?.kind === 'cards' && kind === 'cards' && <main className="gm-cards">
         <p className="gm-lab">{s.over ? 'End of the row' : `Card ${s.cards.length} of ${s.n}`} · aces high</p>
         <CardRow s={s} cls="on-tv" />
@@ -223,6 +281,8 @@ export function ShowPhone({ slug, page }: { slug: string; page: any }) {
         {s?.kind === 'bingo' && kind === 'bingo' && <div className="gm-card"><h1>{s.called.length ? `Last number: ${s.called[s.called.length - 1]}` : 'Eyes down'}</h1><p>Playing for {PLAYING[s.playing].toLowerCase()}. {s.called.length} of 90 called. Mark your paper ticket and shout when you win.</p><div className="gm-called">{s.called.slice().reverse().map((n: number) => <Ball key={n} n={n} />)}</div></div>}
         {s?.kind === 'wheel' && kind === 'wheel' && <div className="gm-card"><h1>{s.last != null ? s.items[s.last] : 'Ready to spin'}</h1><p>{s.last != null ? 'That is where the last spin landed. Watch the big screen for the next one.' : 'Watch the big screen.'}</p></div>}
         {s?.kind === 'draw' && kind === 'draw' && <div className="gm-card"><h1>{s.done ? 'The numbers are out' : `${s.count} from ${s.pool}`}</h1><div className="gm-called">{s.shown.map((n: number) => <Ball key={n} n={n} />)}</div><p>{s.done ? 'Check them against yours.' : 'The balls appear here as they are drawn.'}</p></div>}
+        {s?.kind === 'tunes' && kind === 'tunes' && <div className="gm-card"><h1>{s.played ? `Song ${s.played} of ${s.total}` : 'Ears open'}</h1><p>Playing for {PLAYING[s.playing].toLowerCase()}. Mark your paper card when you hear a song on it, and shout when you win.</p>
+          {s.reveal && s.gone.length > 0 && <ol className="gm-gone ph">{s.gone.map((g: any, i: number) => <li key={i}><span>{s.played - 1 - i}</span><b>{g.t}</b>{g.a && <i>{g.a}</i>}</li>)}</ol>}</div>}
         {s?.kind === 'cards' && kind === 'cards' && <div className="gm-card"><h1>{cardsLine(s)}</h1><CardRow s={s} cls="on-phone" /><p>{s.over ? 'Watch the big screen for the next row.' : 'Shout higher or lower. The host presses what the room calls.'}</p></div>}
       </main>
       <footer>Powered by Yer Up</footer>

@@ -112,8 +112,9 @@ export type RotaProps = {
 /* ------------------------------------------------------------------ content */
 const TABS = ["Live desk", "Song list", "Gigs", "QR code", "Settings"];
 const GAMES: [string, string, string][] = [
-  ["Quiz", "Teams answer on their phones. The scores keep themselves.", "quiz"],
-  ["Bingo", "UK 90-ball, with the balls on your TV and tickets to print.", "bingo"],
+  ["Quiz", "Teams answer on their phones. Add your own picture rounds.", "quiz"],
+  ["Bingo", "UK 90-ball, with the balls on your TV. Your tickets or ours.", "bingo"],
+  ["Music bingo", "Your songs, our cards. Fifteen songs on every card.", "tunes"],
   ["The wheel", "Spin it for forfeits, treats or a winner.", "wheel"],
   ["Numbers draw", "Your own draw: so many numbers from so many.", "draw"],
   ["Higher or lower", "A row of cards, with your logo on the backs if you like.", "cards"],
@@ -125,7 +126,7 @@ const INCLUDED: [string, string[]][] = [
   ["After the night", ["Your night in numbers, by email", "Trends: top songs and artists, singers by week, month and year", "Ready-made posts for your socials", "The songs people asked for that you did not have", "Names and requests deleted when you close"]],
 ];
 const FAQ: [string, string][] = [
-  ["Is it only for karaoke?", "No. Yer Up Pro adds gameshow mode: a quiz, bingo, a prize wheel, a numbers draw and a higher or lower card game on your TV, from the same QR code. And on any plan, when you open a night you pick Karaoke, Disco requests or Both. On a disco night guests ask for a song and can add a dedication for you to read out. They see it is coming up, then that it is playing now, and you play requests in whatever order suits the floor. On a mixed night each guest chooses: sing it, or just play it."],
+  ["Is it only for karaoke?", "No. Yer Up Pro adds gameshow mode: a quiz, bingo, music bingo, a prize wheel, a numbers draw and a higher or lower card game on your TV, from the same QR code. And on any plan, when you open a night you pick Karaoke, Disco requests or Both. On a disco night guests ask for a song and can add a dedication for you to read out. They see it is coming up, then that it is playing now, and you play requests in whatever order suits the floor. On a mixed night each guest chooses: sing it, or just play it."],
   ["Do singers need an app or an account?", "No. They point their phone camera at your code and the page opens. They type a name the first time they ask, and that is all."],
   ["Will a singer's phone tell them when they are next?", "It flips to NEXT and then NOW on the page, with a buzz. Android phones can also be alerted with the page closed. iPhones only allow that for apps, so on an iPhone the page has to stay open. That is why the pub screen shows who is next, and why you still call the name."],
   ["What if the pub's signal is poor?", "The list lives with us, not on anybody's phone, so nothing is lost. A phone or desk that drops off says so and catches up by itself when it is back. Anyone without a phone, or without signal, you add by hand in a few seconds."],
@@ -837,7 +838,6 @@ function Night({ autoplay }: { autoplay: boolean }) {
   return (
     <section ref={ref} className="rta-short" id="yu-how" data-stop="0" aria-label="How a request goes">
       <div className="rta-short-t">
-        <span className="rta-lbl rta-rv">01 · Karaoke, from the singer's phone</span>
         <h2 className="rta-h2 rta-rv">
           Scan, pick a song,
           <br />
@@ -1169,8 +1169,9 @@ export default function Rota({
 
   const go = (id: string) => rootRef.current?.querySelector(`#yu-${id}`)?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
   const plans = [
-    { name: "Yer Up", m: 4.99, y: 49, unit: "a month", unitY: "a year", hot: true, line: "The early bird price, for presenters and pubs alike. Sign up now and it stays your price for as long as you keep your subscription. It will go up for new sign-ups later. Quiz, bingo, a prize wheel and a numbers draw come with Pro at £14.99 a month: see Games above.", pts: ["Everything in the list above", "First month free", "Your price is kept for as long as you stay", "Cancel any time from your account", "Singers never pay and never sign up"] },
-    { name: "Pub, your own look", m: 100, y: 100, unit: "once, on top", unitY: "once, on top", hot: false, line: "The singer page designed for your pub alone: your logo, colours, typeface and style of sign.", pts: ["A look made for you and nobody else", "One payment, no extra monthly cost", "Your posters and pub screen match"] },
+    { name: "Yer Up", text: "", go: "", m: 4.99, y: 49, unit: "a month", unitY: "a year", hot: true, line: "The early bird price, for presenters and pubs alike. Sign up now and it stays your price for as long as you keep your subscription. It will go up for new sign-ups later.", pts: ["Everything in the list above", "First month free", "Your price is kept for as long as you stay", "Cancel any time from your account", "Singers never pay and never sign up"] },
+    { name: "Yer Up Pro", m: 14.99, y: 14.99, text: "£14.99", go: "See what is in Pro", unit: "a month", unitY: "a month", hot: false, line: "Gameshow mode, for the nights that are not karaoke. One tap turns your code and your TV from song requests into a game.", pts: ["Everything in Yer Up", "A quiz with over 3,000 checked questions", "Bingo, music bingo, the wheel, a numbers draw and higher or lower", "Up to three venues for £24.99 a month"] },
+    { name: "Pub, your own look", text: "", go: "", m: 100, y: 100, unit: "once, on top", unitY: "once, on top", hot: false, line: "The singer page designed for your pub alone: your logo, colours, typeface and style of sign.", pts: ["A look made for you and nobody else", "One payment, no extra monthly cost", "Your posters and pub screen match"] },
   ];
 
 
@@ -1242,13 +1243,12 @@ export default function Rota({
           {/* ------------------------------------------------ the 25 second film */}
           <section className="yu-film" aria-label="Watch how it works">
             <div className="yu-film-t">
-              <span className="rta-lbl rta-rv">Watch · 30 seconds</span>
               <h2 className="rta-h2 rta-rv">
                 From the table
                 <br />
                 <span>to “Yer up!”</span>
               </h2>
-              <p className="rta-p rta-rv">One karaoke request, start to finish: scan the code, pick a song, the host says yes, and the phone flips to NOW.</p>
+              <p className="rta-p rta-rv">One karaoke request from start to finish, in 30 seconds: scan the code, pick a song, the host says yes, and the phone flips to NOW.</p>
               <div className="rta-cta rta-rv" style={{ marginTop: "2.2cqi" }}>
                 <button type="button" className="rta-btn rta-btn-hot" onClick={() => onCta?.("start")}>
                   {cta}
@@ -1267,7 +1267,6 @@ export default function Rota({
 
           {CAST.length > 0 && (
             <section className="yu-cast" aria-label="Meet the cast">
-              <span className="rta-lbl rta-rv">Meet the cast</span>
               <h2 className="rta-h2 rta-rv">
                 Give your night
                 <br />
@@ -1281,7 +1280,6 @@ export default function Rota({
           {/* ------------------------------------------------ after close, in dark mode */}
           <section className="rta-dk" id="yu-desk" data-stop="0" aria-label="At the desk">
             <div className="rta-dk-t">
-              <span className="rta-lbl rta-rv">02 · At the desk</span>
               <h2 className="rta-h2 rta-rv">
                 One tap to answer.
                 <br />
@@ -1325,7 +1323,6 @@ export default function Rota({
 
           {/* ------------------------------------------------ everything that is included */}
           <section className="yu-inc" id="yu-included" data-stop="0" aria-label="What is included">
-            <span className="rta-lbl rta-rv">03 · All included</span>
             <h2 className="rta-h2 rta-rv">
               Everything below
               <br />
@@ -1350,7 +1347,6 @@ export default function Rota({
 
           {/* ------------------------------------------------ gameshow mode */}
           <section className="yu-games" id="yu-games" data-stop="0" aria-label="Gameshow mode">
-            <span className="rta-lbl rta-rv">04 · Gameshow mode</span>
             <h2 className="rta-h2 rta-rv">
               Not karaoke tonight?
               <br />
@@ -1379,7 +1375,6 @@ export default function Rota({
             <Mascot id="watts" pose="cheer" className="yu-pr-m" label="" />
             <div className="rta-pr-h">
               <div>
-                <span className="rta-lbl rta-rv">05 · Pricing</span>
                 <h2 className="rta-h2 rta-rv">
                   Early bird price.
                   <br />
@@ -1422,7 +1417,7 @@ export default function Rota({
                     {p.m ? (
                       <>
                         <span className="rta-plan-n">
-                          <Num v={yearly ? p.y : p.m} f="eur" seen={priceSeen} />
+                          {p.text || <Num v={yearly ? p.y : p.m} f="eur" seen={priceSeen} />}
                         </span>
                         <small>{yearly ? p.unitY : p.unit}</small>
                       </>
@@ -1440,7 +1435,7 @@ export default function Rota({
                     ))}
                   </ul>
                   <button type="button" className={`rta-btn ${p.hot ? "rta-btn-hot" : "rta-btn-line"}`} onClick={() => onCta?.(p.name)}>
-                    {p.m ? cta : "Talk to us"}
+                    {p.go || (p.m ? cta : "Talk to us")}
                     <i>
                       <Icon k="arrow" />
                     </i>
@@ -1453,7 +1448,6 @@ export default function Rota({
           {/* ------------------------------------------------ straight answers */}
           <section className="yu-faq" id="yu-questions" data-stop="0" aria-label="Questions">
             <div className="yu-faq-h">
-              <span className="rta-lbl rta-rv">06 · Straight answers</span>
               <h2 className="rta-h2 rta-rv">
                 Asked before
                 <br />
@@ -1517,7 +1511,7 @@ export default function Rota({
                 {brand}
               </span>
               <span>
-                <a href="mailto:hello@yerup.co.uk">hello@yerup.co.uk</a> · <a href="/gameshow">Gameshow nights</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/login">Sign in</a>
+                <a href="mailto:hello@yerup.co.uk">hello@yerup.co.uk</a> · <a href="/gameshow">Gameshow nights</a> · <a href="/care-homes">Care homes</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/login">Sign in</a>
               </span>
               <span>© 2026 Ian Curran trading as Yerup. No VAT is charged.</span>
             </footer>
@@ -1530,11 +1524,10 @@ export default function Rota({
 
 /* ------------------------------------------------------------------ styles */
 const CSS = `
-@import url("https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&display=swap");
 .rta-root{container-type:inline-size;position:relative;isolation:isolate;overflow:hidden;width:100%;height:var(--design-h,100svh);
   --pink:color-mix(in oklab,var(--hot) 42%,#fdf1ee);--cream:color-mix(in oklab,var(--hot) 14%,#fff6ea);
   --ground:#e3e2df;--paper:#f2ede6;--ink:#1a1918;--ink2:#5f5b57;--rule:rgba(26,25,24,.09);
-  background:var(--ground);color:var(--ink);color-scheme:light;font-family:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  background:var(--ground);color:var(--ink);color-scheme:light;font-family:"Geist Variable","Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
   font-size:16px;line-height:1.25;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .rta-root *,.rta-root *::before,.rta-root *::after{box-sizing:border-box}
 .rta-root :where(button){font:inherit;letter-spacing:inherit;color:inherit;border:0;border-radius:0;background:none;margin:0;padding:0;cursor:pointer;-webkit-appearance:none;appearance:none;text-align:inherit}
@@ -1548,7 +1541,7 @@ const CSS = `
 .rta-num{font-variant-numeric:tabular-nums}
 .rta-rv{transition:opacity .8s ease,transform .9s cubic-bezier(.2,.8,.2,1)}
 .rta-armed .rta-rv:not(.rta-in){opacity:0;transform:translateY(2.2cqi)}
-.rta-lbl{display:inline-block;font-family:"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;font-size:.74cqi;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+.rta-lbl{display:inline-block;font-family:"Geist Mono Variable","Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;font-size:.74cqi;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
 .rta-h2{font-size:3.3cqi;line-height:1;letter-spacing:-.05em;font-weight:500;margin-top:1.3cqi}
 .rta-h2 span{color:var(--ink2)}
 .rta-p{margin-top:1.5cqi;font-size:1.02cqi;line-height:1.5;color:var(--ink2);max-width:30cqi}
@@ -1585,10 +1578,10 @@ const CSS = `
 .rta-h1 span+span{color:var(--ink2)}
 .rta-lede{font-size:.95cqi;line-height:1.45;color:var(--ink2)}
 .rta-cta{display:flex;align-items:center;gap:1.2cqi;margin-top:1.2cqi}
-.rta-cta small{font-family:"Geist Mono",ui-monospace,monospace;font-size:.68cqi;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2)}
+.rta-cta small{font-size:.86cqi;line-height:1.35;color:var(--ink2)}
 .rta-stage{position:relative;margin-top:2.2cqi;display:flex;justify-content:center}
 .rta-mode{position:absolute;z-index:4;left:50%;top:0;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:.5cqi;height:2.2cqi;padding:0 1cqi 0 .3cqi;border-radius:2cqi;
-  background:#fbfbfa;color:var(--ink);font-family:"Geist Mono",ui-monospace,monospace;font-size:.7cqi;font-weight:500;letter-spacing:.1em;text-transform:uppercase;
+  background:#fbfbfa;color:var(--ink);font-family:"Geist Mono Variable","Geist Mono",ui-monospace,monospace;font-size:.7cqi;font-weight:500;letter-spacing:.1em;text-transform:uppercase;
   box-shadow:0 .4cqi 1.2cqi -.4cqi rgba(26,25,24,.25),inset 0 0 0 1px rgba(26,25,24,.06);transition:background-color .4s,color .4s}
 .rta-mode i{width:1.6cqi;height:1.6cqi;border-radius:50%;display:grid;place-items:center;background:var(--hot);color:#fff}
 .rta-mode i svg{width:1cqi;height:1cqi}
@@ -1652,7 +1645,7 @@ const CSS = `
 .rta-hm-rows span{align-self:center;font-size:.64em;font-weight:500;color:var(--tx);text-align:right}
 .rta-hm-cells{position:relative;display:grid;grid-template-columns:repeat(var(--C),1fr);grid-auto-rows:var(--ch);gap:var(--g);outline-offset:4px;border-radius:.4em}
 .rta-hm-cols{grid-column:2;display:grid;grid-template-columns:repeat(var(--C),1fr);gap:var(--g);margin-top:.5em}
-.rta-hm-cols span{font-size:.62em;color:var(--tx2);text-align:center;font-family:"Geist Mono",ui-monospace,monospace}
+.rta-hm-cols span{font-size:.62em;color:var(--tx2);text-align:center;font-family:"Geist Mono Variable","Geist Mono",ui-monospace,monospace}
 .rta-c{position:relative;border-radius:var(--rr);background:var(--cell)}
 .rta-c::after{content:"";position:absolute;inset:0;border-radius:inherit;opacity:0;transform:scale(.35);transition:opacity .3s,transform .6s cubic-bezier(.3,1.55,.45,1);transition-delay:var(--d)}
 .rta-c.l1::after{background:var(--pink)}
@@ -1758,8 +1751,8 @@ const CSS = `
   box-shadow:inset 0 0 0 1px rgba(26,25,24,.05);transition:transform .45s cubic-bezier(.3,1.4,.5,1),box-shadow .3s}
 .rta-gap:hover{transform:translateX(.3cqi)}
 .rta-gap.act{box-shadow:inset 0 0 0 1.5px var(--ink)}
-.rta-gap-w{display:grid;font-size:.78cqi;color:var(--ink2);font-family:"Geist Mono",ui-monospace,monospace}
-.rta-gap-w b{font-family:"Geist",ui-sans-serif,system-ui,sans-serif;font-size:1.25cqi;font-weight:500;color:var(--ink);letter-spacing:-.03em}
+.rta-gap-w{display:grid;font-size:.78cqi;color:var(--ink2);font-family:"Geist Mono Variable","Geist Mono",ui-monospace,monospace}
+.rta-gap-w b{font-family:"Geist Variable","Geist",ui-sans-serif,system-ui,sans-serif;font-size:1.25cqi;font-weight:500;color:var(--ink);letter-spacing:-.03em}
 .rta-gap-m{display:grid;gap:.15cqi;min-width:0}
 .rta-gap-m b{font-size:.95cqi;font-weight:500;letter-spacing:-.02em}
 .rta-gap-m small{font-size:.74cqi;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1793,11 +1786,11 @@ const CSS = `
 .yu-night{display:grid;grid-template-columns:17.5em 1fr;gap:1.8em;align-items:stretch;font-size:1.06cqi}
 .yu-ph{border-radius:2.4em;background:#141210;padding:.6em;box-shadow:0 1.6em 2.6em -1.6em rgba(20,18,16,.55)}
 .yu-ph-s{height:100%;border-radius:1.9em;background:#1d1a17;color:#f2efea;padding:1.5em 1.2em 1.2em;display:flex;flex-direction:column;gap:.5em}
-.yu-url{font-family:"Geist Mono",ui-monospace,monospace;font-size:.9em;color:#958e88;letter-spacing:.02em}
+.yu-url{font-family:"Geist Mono Variable","Geist Mono",ui-monospace,monospace;font-size:.9em;color:#958e88;letter-spacing:.02em}
 .yu-ph-t{font-size:1.25em;font-weight:500;letter-spacing:-.03em;margin-top:.5em}
 .yu-ph-v{font-size:.9em;color:#958e88}
 .yu-sign{display:grid;grid-template-columns:repeat(4,1fr);gap:.3em;margin-top:.9em;perspective:40em}
-.yu-sign span{position:relative;display:grid;place-items:center;aspect-ratio:3/4;border-radius:.45em;background:#0d0c0b;color:#fff;font-family:"Geist Mono",ui-monospace,monospace;
+.yu-sign span{position:relative;display:grid;place-items:center;aspect-ratio:3/4;border-radius:.45em;background:#0d0c0b;color:#fff;font-family:"Geist Mono Variable","Geist Mono",ui-monospace,monospace;
   font-size:2em;font-weight:500;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);transform-origin:50% 50%;animation:yu-flap .5s cubic-bezier(.3,.9,.4,1) backwards;animation-delay:calc(var(--i)*70ms)}
 .yu-sign span::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(0,0,0,.7)}
 @keyframes yu-flap{from{transform:rotateX(-88deg);opacity:.2}}
@@ -1814,7 +1807,7 @@ const CSS = `
 .yu-send:disabled{background:#39342f;color:#958e88;cursor:default}
 .yu-dk{display:flex;flex-direction:column;min-width:0;padding:.4em .2em .2em}
 .yu-dk-t{font-size:1.15em;font-weight:500;letter-spacing:-.03em}
-.yu-cap{font-family:"Geist Mono",ui-monospace,monospace;font-size:.9em;letter-spacing:.08em;text-transform:uppercase;color:var(--tx2);margin:.9em 0 .5em}
+.yu-cap{font-family:"Geist Mono Variable","Geist Mono",ui-monospace,monospace;font-size:.9em;letter-spacing:.08em;text-transform:uppercase;color:var(--tx2);margin:.9em 0 .5em}
 .yu-new{display:flex;align-items:center;justify-content:space-between;gap:.8em;min-height:4.3em;padding:.75em .9em;border-radius:1em;background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink);animation:rta-in .4s ease}
 .yu-new>span:first-child{display:grid;gap:.15em;min-width:0}
 .yu-new b{font-size:.95em;font-weight:500;letter-spacing:-.02em}
@@ -1827,7 +1820,7 @@ const CSS = `
 .yu-list{display:grid;gap:.4em;margin:0;padding:0;list-style:none}
 .yu-list li{display:grid;grid-template-columns:1.9em 1fr auto;align-items:center;gap:.7em;padding:.6em .8em;border-radius:.9em;background:var(--bd);animation:rta-in .45s ease}
 .yu-list li.me{background:#fff;box-shadow:inset 0 0 0 1px rgba(26,25,24,.1)}
-.yu-list i{font-style:normal;width:1.9em;height:1.9em;border-radius:50%;display:grid;place-items:center;background:var(--card);font-family:"Geist Mono",ui-monospace,monospace;font-size:.9em}
+.yu-list i{font-style:normal;width:1.9em;height:1.9em;border-radius:50%;display:grid;place-items:center;background:var(--card);font-family:"Geist Mono Variable","Geist Mono",ui-monospace,monospace;font-size:.9em}
 .yu-list span{display:grid;gap:.1em;min-width:0}
 .yu-list b{font-size:.92em;font-weight:500;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .yu-list small{font-size:.9em;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1846,7 +1839,7 @@ const CSS = `
 .rta-root .mascot svg{display:block;width:100%;height:auto}
 .rta-head{position:relative}
 .yu-hero-m{position:absolute;right:36cqi;bottom:-.8cqi;width:10cqi;pointer-events:none}
-.yu-pr-m{position:absolute;left:39cqi;top:5.6cqi;width:8.4cqi;pointer-events:none}
+.yu-pr-m{position:absolute;left:52cqi;top:7.2cqi;width:8.4cqi;pointer-events:none}
 .yu-end-cast{position:absolute;right:3.4cqi;bottom:3.6cqi;display:flex;align-items:flex-end;gap:.5cqi;pointer-events:none}
 .yu-end-cast .mascot{width:6.4cqi}
 .yu-cast .mascot{display:block;line-height:0}
@@ -1927,7 +1920,7 @@ const CSS = `
 /* Yer Up: page text never drops below 12px. The product board keeps the template's own scale, it is a picture of the desk. */
 .rta-links,.rta-nav-r{font-size:max(12px,.9cqi)}
 .rta-btn-ink{font-size:max(12px,.86cqi)}
-.rta-cta small{font-size:max(12px,.68cqi)}
+.rta-cta small{font-size:max(13px,.86cqi)}
 .rta-mode{font-size:max(12px,.7cqi);height:max(26px,2.2cqi)}
 .rta-lbl{font-size:max(12px,.74cqi)}
 .rta-lede{font-size:max(13px,.95cqi)}
@@ -1965,7 +1958,7 @@ const CSS = `
   .rta-h1{font-size:10.4cqi}
   .rta-lede{font-size:3.8cqi}
   .rta-cta{flex-direction:column;align-items:flex-start;gap:3cqi;margin-top:5cqi}
-  .rta-cta small{font-size:2.6cqi}
+  .rta-cta small{font-size:3.5cqi}
   .rta-stage{margin-top:9cqi}
   .rta-mode{height:8cqi;font-size:2.6cqi;gap:2cqi;padding:0 3.4cqi 0 1.1cqi;border-radius:6cqi}
   .rta-mode i{width:6cqi;height:6cqi}
@@ -2060,7 +2053,7 @@ const CSS = `
   .rta-foot .rta-brand{font-size:5cqi}
   .rta-foot a{padding:1.6em .4em;font-size:3.6cqi}
   .rta-foot{font-size:3.2cqi}
-  .rta-cta small{font-size:max(12px,2.6cqi)}
+  .rta-cta small{font-size:max(14px,3.5cqi)}
   .rta-mode{font-size:max(12px,2.6cqi)}
   .rta-lbl{font-size:max(12px,2.7cqi)}
   .rta-gap-w{font-size:max(12px,2.8cqi)}
@@ -2082,7 +2075,7 @@ const CSS = `
 .yu-inc-g ul{list-style:none;margin:1.1cqi 0 0;padding:0;display:grid;gap:.75cqi}
 .yu-inc-g li{display:grid;grid-template-columns:auto 1fr;gap:.6cqi;align-items:start;font-size:max(13px,.98cqi);line-height:1.4;color:var(--ink2)}
 .yu-inc-g li svg{width:max(14px,1cqi);height:max(14px,1cqi);margin-top:.18em;color:var(--hot)}
-.rta-pr-g{grid-template-columns:1.25fr 1fr !important;max-width:62cqi}
+.rta-pr-g{grid-template-columns:1.12fr 1fr 1fr !important}
 .yu-faq{position:relative;z-index:1;display:grid;grid-template-columns:29cqi 1fr;gap:4.4cqi;padding:6cqi 6.9cqi 8cqi;background:var(--ground)}
 .yu-faq .rta-p a,.rta-foot a[href^="mailto"]{color:var(--ink);text-decoration:underline;text-underline-offset:.2em}
 .yu-faq-l{border-top:1px solid var(--rule)}
@@ -2134,7 +2127,7 @@ const CSS = `
   .yu-hero-m{right:1cqi;top:-14px;bottom:auto;width:clamp(150px,22cqi,220px)}
   .rta-lede{font-size:19px;max-width:36em}
   .rta-cta{gap:18px;margin-top:24px}
-  .rta-cta small{font-size:13px}
+  .rta-cta small{font-size:14px}
   .yu-real{width:100%;margin-top:48px;padding-bottom:44px}
   .yu-real-d{border-radius:16px}
   .yu-real-p{right:2cqi;width:21cqi;border-radius:20px;border-width:5px}
@@ -2184,7 +2177,7 @@ const CSS = `
   .rta-seg button{height:44px;padding:0 22px;font-size:16px}
   .rta-seg-k{left:4px;top:4px;bottom:4px;width:calc(50% - 4px);border-radius:22px}
   .rta-pr-g{max-width:none;gap:14px;margin-top:28px}
-  .rta-pr-g{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) !important}
+  .rta-pr-g{grid-template-columns:repeat(3,minmax(0,1fr)) !important}
   .rta-plan{padding:28px 26px;border-radius:26px}
   .rta-plan-h{flex-wrap:wrap}
   .rta-plan-h{font-size:20px;gap:10px}
@@ -2220,10 +2213,21 @@ const CSS = `
 @container (min-width:619.98px) and (max-width:799.98px){
   .rta-links{display:none}
   .rta-nav-r{margin-left:auto}
-  .rta-pr-g{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+  .rta-pr-g{grid-template-columns:minmax(0,1fr) !important}
   .rta-plan{padding:26px 22px}
   .rta-plan .rta-btn{font-size:16px;gap:10px;padding-left:18px}
 }
+/* Polish pass, December 2026: phone tap sizes, selection colour, focus on the film, balanced headings. */
+@container (max-width:619.98px){
+  .rta-login{padding:3.4cqi 1cqi}
+  .rta-btn-ink{height:11.4cqi}
+  .rta-seg button{height:11.4cqi}
+  .yu-send{min-height:44px}
+}
+@container (min-width:799.98px) and (max-width:1099.98px){.rta-plan .rta-btn{height:46px;font-size:15px;gap:8px;padding-left:16px}}
+.rta-root ::selection{background:var(--hot);color:#fff}
+.rta-root video:focus-visible{outline:2px solid var(--hot);outline-offset:3px}
+.rta-h1,.rta-h2{text-wrap:balance}
 @media (prefers-reduced-motion:reduce){
   .rta-rv,.rta-c::after,.rta-c.sh::before,.rta-sc,.rta-sc>*,.rta-ev,.rta-btn,.rta-floor-bars i,.rta-seg-k,.rta-gap,.yu-send,.yu-new-a button{transition:none}
   .yu-sign span,.yu-new,.yu-list li{animation:none}

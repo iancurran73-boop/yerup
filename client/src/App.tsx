@@ -15,6 +15,7 @@ const Admin = lazy(() => import('./admin/Admin'));
 const Singer = lazy(() => import('./singer/Singer'));
 const Screen = lazy(() => import('./singer/Screen'));
 const GameshowPage = lazy(() => import('./site/Gameshow'));
+const CarePage = lazy(() => import('./site/Care'));
 
 export default function App({ ready = {} }: { ready?: Ready }) {
   const Home = ready.Home || LazyHome, Legal = ready.Legal || LazyLegal;
@@ -26,6 +27,7 @@ export default function App({ ready = {} }: { ready?: Ready }) {
           <Route path="/privacy" element={<Legal page="privacy" />} />
           <Route path="/terms" element={<Legal page="terms" />} />
           <Route path="/gameshow" element={<GameshowPage />} />
+          <Route path="/care-homes" element={<CarePage />} />
           <Route path="/login" element={<Auth mode="login" />} />
           <Route path="/signup" element={<Auth mode="signup" />} />
           <Route path="/portal" element={<Portal />} />

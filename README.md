@@ -175,6 +175,9 @@ In the Gameshow tab the host picks which game the QR code and the TV show: quiz,
 - Bingo is UK 90-ball. Each game has its own tickets: set the game up, then press Print tickets (strips of six, one strip to a page). The host calls each number, or sets it to call by itself, and the laptop can speak the calls. A ticket is checked by typing its number, such as 12-4. Tickets are worked out from the game, not stored, so ending a game ends its tickets.
 - The wheel takes up to 24 items in the host's own words. The host spins it; spins are never sold.
 - The numbers draw picks so many numbers from so many, shown one ball at a time. Yer Up only draws numbers. It does not sell tickets or hold money.
+- Music bingo: the host pastes 30 to 100 songs (or draws them from the imported song list) and plays them on their own equipment. Yer Up makes the printed cards (fifteen songs each, worked out from the game's seed and the card number, so a reprint matches), tells the host which song is next, names each song on the TV once the next one starts, and checks a card by its number. It plays no music.
+- Bingo can be set up for the venue's own tickets. Yer Up then only calls and shows the numbers, and the host can type the numbers from a claimed line to check them.
+- A host can add their own quiz questions, one at a time with an optional picture (PNG, JPG or WebP under 900 KB, kept in the uploads folder) or pasted in bulk as `question | right | wrong | wrong | wrong`. They show as the category "Your own questions" and only that account's quizzes can use them. A quiz runs with no teams joined, for a room that answers out loud.
 - Higher or lower deals a row of three to eight playing cards and turns the first. The room calls higher or lower and the host presses it. Aces are high, the same value twice is wrong, and the card showing can be changed once a row. The backs of the cards carry the account's Yer Up character, or the venue's own picture (PNG, JPG or WebP under 600 KB, uploaded in the Gameshow tab and kept in the uploads folder). Cards not yet turned never leave the server.
 - Every call, spin and draw is picked at random on the server and the results are kept in a record the host can open.
 - Prize rules are the venue's to follow. The portal reminds the host of the bingo rules for pubs: adults only, no charge to play beyond the stake, no more than £5 a person a game, everything staked paid out.
@@ -184,3 +187,39 @@ In the Gameshow tab the host picks which game the QR code and the TV show: quiz,
 Set in /admin with the plan field on an account: standard (Presenter or Venue, £4.99), pro (£14.99) or venues (Venues Pro, £24.99 for up to three sites). For Venues Pro, switch Pro on for each of the customer's sites, up to three. Card billing for the Pro plans is not connected yet.
 
 The landing page for these is /gameshow.
+
+## Added on 23 December 2026 (second build)
+
+- **No-shows.** On the live desk the singer who has been called has a "Not here" button. The first time they drop two places and their phone is told; the second time they come off the list. Undo works.
+- **Only take requests from the room.** A setting. Each night gets a 3-digit code, shown on the host's desk and on the TV when the screen is opened from the host's own sign-in. A phone types it once, with its first request. A screen opened by anyone else does not show the code.
+- **The desk without a connection.** The desk keeps its last list on the laptop. While the connection is down, Call next, Accept, Decline, Remove and Not here still work: each press is kept, the list on screen moves on, and the presses are sent in order when the connection returns. The service worker keeps the portal page and its files, so a refresh with no connection still opens the desk. New requests cannot arrive until the connection is back.
+- **Posters.** The QR designer has templates for karaoke, song requests, quiz night, bingo night, music bingo and games night, for the A4 poster, table cards and beer mats. Every line stays editable, and there is a new small line above the headline.
+- **Help and ideas.** A portal tab where a customer reports a problem or puts an idea in the "Ask Clack" box. Admin has "Tickets and ideas": reply (emailed to the account), set where it stands, and for an idea record the decision (bespoke and quoted, add for everyone, add as a paid extra, not for now) and a price. New tickets are emailed to `ADMIN_EMAILS`.
+- **Care homes.** A "Care home" plan in admin gives an account the games and opens it straight into gameshow mode. `/care-homes` is its landing page. The price is £4.99 a month, set by Ian on 23 December 2026; like Pro, it is switched on by hand in admin and is not billed through Stripe yet. Bingo can call every 15 or 20 seconds.
+- **Quiz bank.** 3,012 checked questions in twelve categories: Music 299, TV 299, Sport 298, Film 293, History 291, General knowledge 284, Science and nature 264, Pop culture 199, Britain and the North 197, Geography 196, Food and drink 196, Books, art and theatre 196. Every question was checked against a source by a second reader before it went in; none was found wrong, a few in each hundred were reworded where a detail was loose, and questions that repeated one already in the bank (word for word or reworded) were taken out, which is why the categories are not round hundreds. Ten Music questions carry a drawn picture clue.
+- **Song titles and the word filter.** A requested title is now checked a word at a time, so "Push It" is no longer refused. A host's own music bingo list and own quiz questions are not word-filtered.
+
+## Added on 26 December 2026 (design pass)
+
+A polish pass over every surface, using the rules in ten public design-skill repositories as a checklist.
+The look, colours, mascots and behaviour are unchanged. `DESIGN.md` at the top of the project now records the
+look as built; read it before changing a screen.
+
+- **Fonts are our own files.** Inter Tight, Geist and Geist Mono are bundled from the Fontsource packages
+  (`client/src/styles/fonts.css`), so the standard pages make no request to Google, and the desk keeps its
+  typeface when it is working without wifi. Only a pub's bespoke typeface is still loaded from Google Fonts.
+  The privacy notice says so. `npm ci` on the server installs the three packages.
+- **Home page.** The small numbered capital-letter labels above each heading are gone, and the price note by
+  the main button is in ordinary type. The pricing section has a third card, Yer Up Pro at £14.99 a month,
+  whose button opens `/gameshow`. There is no yearly price for Pro, so the card shows the monthly price under
+  both settings of the switch.
+- **Gameshow and care home pages.** Each game's picture now sits in the wide column on every row. The quiz
+  line gives the real number of questions. The nav has the logo mark.
+- **Portal.** The live desk's singer list has the widest column, so a song title stays on one line. On a
+  phone the tabs are one row that scrolls sideways, so the desk starts near the top of the screen. The mascot
+  picker and the colour swatches no longer leave one item on a row of its own.
+- **Touch sizes.** Every tap target measured on a phone is now at least 44 by 44px.
+- **Sign-up line and share picture** mention quiz and bingo as well as karaoke. `scripts/share-card.html` is
+  the source of `client/public/share.png`.
+- **Small things.** Selection colour, balanced headings, a focus ring on the film.
+

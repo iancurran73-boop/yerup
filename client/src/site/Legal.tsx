@@ -4,7 +4,7 @@ import './legal.css';
 /* DRAFTS. These pages were written to match how the product works, not by a solicitor.
    Read them, change anything that is not true for you, and have them checked before you take money. */
 
-const UPDATED = '22 December 2026';
+const UPDATED = '26 December 2026';
 const CONTACT = 'hello@yerup.co.uk';
 
 function Privacy() {
@@ -52,7 +52,7 @@ function Privacy() {
         <li>Hetzner Online GmbH hosts the service.</li>
         <li>Stripe takes the payments.</li>
         <li>Our email provider sends the sign-in links.</li>
-        <li>Fonts on these pages are loaded from Google Fonts, which sees your IP address when it sends them.</li>
+        <li>Fonts are sent from our own server. The one exception is a pub that has paid for its own look: its typeface is loaded from Google Fonts, which sees your IP address when it sends it.</li>
       </ul>
       <p>We do not sell personal information and we do not use it for advertising.</p>
 
@@ -131,13 +131,6 @@ function Terms() {
 export default function Legal({ page }: { page?: string }) {
   const terms = page ? page === 'terms' : location.pathname.startsWith('/terms');
   useEffect(() => { document.title = (terms ? 'Terms' : 'Privacy') + ' · Yer Up'; }, [terms]);
-  // The typeface is added as a link, so the page still shows (in the system typeface) on a network that blocks Google Fonts.
-  useEffect(() => {
-    const link = document.createElement('link');
-    link.rel = 'stylesheet'; link.href = 'https://fonts.googleapis.com/css2?family=Geist:wght@300..700&display=swap';
-    document.head.appendChild(link);
-    return () => link.remove();
-  }, []);
   return (
     <div className="legal">
       <header>

@@ -5,6 +5,7 @@ import { qrSvg } from '../lib/qr';
 import '../styles/game.css';
 
 const LETTERS = 'ABCD';
+const picUrl = (p: string) => (p.startsWith('/') ? p : `/quiz/${p}`);   // the bank's own drawings live in /quiz; a host's uploads have a full path
 function teamId() {
   let t = store.get('yu_singer');
   if (!/^[A-Za-z0-9_-]{16,80}$/.test(t)) { const b = new Uint8Array(18); crypto.getRandomValues(b); t = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, ''); store.set('yu_singer', t); }
@@ -70,6 +71,7 @@ export function QuizDesk({ a, run, bare }: any) {
         <p className="mut small">{total} questions in all{cats.length ? `, from ${pool} in the categories you picked` : ''}. The winner is decided by score, and ties by speed.</p>
         <button className="btn a" disabled={!cats.length}>Set up the quiz</button>
       </form>}
+      {!z && <OwnQuestions count={g.own} max={g.ownMax} run={run} refresh={refresh} />}
       {z && <div className="gm-run">
         <p className="gm-where">{z.phase === 'lobby' ? `${z.teams} ${z.teams === 1 ? 'team has' : 'teams have'} joined. Start when the room is ready.` : z.phase === 'final' || z.phase === 'answers' ? 'The quiz is over.' : `Round ${z.round} of ${z.rounds} · question ${(z.pos % z.per) + 1} of ${z.per} · ${z.answered} of ${z.teams} answered`}{z.phase === 'question' && <b className="gm-secs"> {left}s</b>}</p>
         {z.q && <div className="gm-now"><span className="lab">{z.q.cat}</span><h3>{z.q.text}</h3><ol className="gm-opts">{z.q.opts.map((o: string, i: number) => <li key={i} className={i === z.q.right ? 'right' : ''}><span>{LETTERS[i]}</span>{o}</li>)}</ol></div>}
@@ -83,6 +85,41 @@ export function QuizDesk({ a, run, bare }: any) {
       </div>}
     </section>
   );
+}
+
+/* ---------- the host's own questions, with pictures ---------- */
+function OwnQuestions({ count, max, run, refresh }: any) {
+  const [open, setOpen] = useState(false), [rows, setRows] = useState<any[] | null>(null), [qn, setQn] = useState(''), [right, setRight] = useState(''), [w, setW] = useState(['', '', '']), [pic, setPic] = useState(''), [paste, setPaste] = useState(''), [note, setNote] = useState('');
+  const load = useCallback(async () => { setRows((await get('/api/portal/game/own')).questions); }, []);
+  useEffect(() => { if (open) load(); }, [open, load]);
+  const after = async () => { await load(); await refresh(); };
+  const choose = (file?: File) => {
+    setNote(''); if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { setNote('The picture must be a PNG, JPG or WebP.'); return; }
+    if (file.size > 900e3) { setNote('Keep each picture under 900 KB.'); return; }
+    const rd = new FileReader(); rd.onload = () => setPic(String(rd.result)); rd.readAsDataURL(file);
+  };
+  const add = (e: any) => { e.preventDefault(); run(async () => { await post('/api/portal/game/own', { q: qn, a: right, w, pic }); setQn(''); setRight(''); setW(['', '', '']); setPic(''); await after(); }, 'Question added.'); };
+  const many = () => run(async () => { const r = await post('/api/portal/game/own/paste', { text: paste }); setPaste(''); setNote(r.skipped.length ? `${r.added} added. Not read: ${r.skipped.map((x: any) => `line ${x.line} (${x.why})`).join('; ')}` : `${r.added} added.`); await after(); });
+  return (
+    <details className="gm-own" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+      <summary><b>Your own questions</b> <span className="mut">{count} of {max}</span></summary>
+      <p className="mut small">Add your own rounds, with a picture if you like: a local landmark, a baby photo of the bar staff, a close-up of a pub snack. Only your quizzes can use them. Tick “Your own questions” above to put them in a quiz. Use pictures you have the right to show.</p>
+      <form className="gm-ownform" onSubmit={add}>
+        <label>Question<input className="field" value={qn} maxLength={220} onChange={(e) => setQn(e.target.value)} placeholder="Which bridge is this?" required /></label>
+        <label>Right answer<input className="field" value={right} maxLength={90} onChange={(e) => setRight(e.target.value)} required /></label>
+        <div className="gm-nums">{w.map((x, i) => <label key={i}>Wrong answer {i + 1}<input className="field" value={x} maxLength={90} onChange={(e) => setW(w.map((y, j) => (j === i ? e.target.value : y)))} required /></label>)}</div>
+        <div className="gm-btns"><label className="btn k s gm-file">{pic ? 'Change the picture' : 'Add a picture'}<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ''; }} /></label>
+          {pic && <><img className="gm-ownpic" src={pic} alt="The picture for this question" /><button type="button" className="btn k s" onClick={() => setPic('')}>Remove</button></>}
+          <button className="btn a">Add the question</button></div>
+      </form>
+      <label className="gm-paste">Or paste many at once, one a line: question | right answer | wrong | wrong | wrong
+        <textarea className="field" rows={4} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={'What year did the pub open? | 1894 | 1902 | 1877 | 1921'} /></label>
+      <div className="gm-btns"><button type="button" className="btn k s" disabled={!paste.trim()} onClick={many}>Add the pasted questions</button></div>
+      {note && <p className="gm-err" role="status">{note}</p>}
+      {rows && rows.length > 0 && <ol className="gm-ownlist">{rows.map((r) => <li key={r.id}>{r.pic && <img src={r.pic} alt="" />}<span><b>{r.q}</b><br />{r.a} <span className="mut">· not {r.w.join(', ')}</span></span>
+        <button type="button" className="btn k s" onClick={() => run(async () => { await post(`/api/portal/game/own/${r.id}/delete`); await after(); }, 'Question removed.')}>Remove</button></li>)}</ol>}
+    </details>);
 }
 
 /* ---------- a team's phone ---------- */
@@ -111,7 +148,7 @@ export function QuizPlay({ slug, page }: { slug: string; page: any }) {
         {z && me && z.phase === 'lobby' && <div className="gm-card"><h1>You are in</h1><p>{z.teams} {z.teams === 1 ? 'team' : 'teams'} so far. The first question appears here when the host starts.</p></div>}
         {z && me && z.q && <div className="gm-q" key={z.pos}>
           <p className="gm-lab">Round {z.q.round} · {z.q.cat} · question {z.q.n} of {z.per}</p>
-          {z.q.pic && <img className="gm-pic" src={`/quiz/${z.q.pic}`} alt="Picture clue" />}
+          {z.q.pic && <img className="gm-pic" src={picUrl(z.q.pic)} alt="Picture clue" />}
           <h1>{z.q.text}</h1>
           {z.phase === 'question' && <div className="gm-bar" aria-hidden="true"><i style={{ animationDuration: `${z.left}ms` }} /></div>}
           <div className="gm-pick">{z.q.opts.map((o: string, i: number) => (
@@ -147,7 +184,7 @@ export function QuizScreen({ slug, d }: { slug: string; d: any }) {
       </main>}
       {z && z.q && <main className="gm-stage" key={z.pos}>
         <p className="gm-lab">{z.q.cat} · question {z.q.n} of {z.per}</p>
-        <div className="gm-ask">{z.q.pic && <img className="gm-pic" src={`/quiz/${z.q.pic}`} alt="Picture clue" />}<h1>{z.q.text}</h1></div>
+        <div className="gm-ask">{z.q.pic && <img className="gm-pic" src={picUrl(z.q.pic)} alt="Picture clue" />}<h1>{z.q.text}</h1></div>
         <ol className="gm-opts">{z.q.opts.map((o: string, i: number) => <li key={i} className={z.q.right === i ? 'right' : z.q.right != null ? 'dim' : ''} style={{ ['--i' as any]: i }}><span>{LETTERS[i]}</span>{o}</li>)}</ol>
         <div className="gm-foot">
           {z.phase === 'question' ? <div className="gm-ring" role="timer" aria-label={`${left} seconds left`}><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" /><circle className="go" cx="50" cy="50" r="44" style={{ animationDuration: `${z.left}ms` }} /></svg><b>{left}</b></div> : <p className="gm-up">Time is up</p>}

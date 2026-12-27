@@ -138,6 +138,10 @@ create table if not exists orders (
 );
 alter table requests add column if not exists note text not null default '';
 alter table requests add column if not exists nudged text not null default '';
+alter table requests add column if not exists misses int not null default 0;
+alter table accounts add column if not exists room_check boolean not null default false;
+alter table nights add column if not exists code text not null default '';
+alter table singers add column if not exists inroom boolean not null default false;
 alter table nights add column if not exists report jsonb;
 alter table accounts add column if not exists dedications boolean not null default true;
 alter table accounts add column if not exists sharing boolean not null default true;
@@ -170,6 +174,11 @@ create table if not exists shows (account_id int primary key references accounts
 create table if not exists quizzes (id serial primary key, account_id int not null references accounts(id) on delete cascade, config jsonb not null, questions jsonb not null, pos int not null default -1, phase text not null default 'lobby', asked_at timestamptz, created_at timestamptz not null default now(), ended_at timestamptz);
 create table if not exists quiz_teams (id serial primary key, quiz_id int not null references quizzes(id) on delete cascade, name text not null, token text not null, score int not null default 0, ms bigint not null default 0, unique (quiz_id, token));
 create table if not exists quiz_answers (quiz_id int not null references quizzes(id) on delete cascade, team_id int not null references quiz_teams(id) on delete cascade, pos int not null, choice int not null, ok boolean not null, ms int not null, primary key (team_id, pos));
+create table if not exists tickets (id serial primary key, account_id int not null references accounts(id) on delete cascade, kind text not null default 'issue', subject text not null, body text not null, status text not null default 'open', decision text not null default '', price text not null default '', created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+create index if not exists tickets_account on tickets (account_id);
+create table if not exists ticket_notes (id serial primary key, ticket_id int not null references tickets(id) on delete cascade, who text not null, body text not null, at timestamptz not null default now());
+create table if not exists quiz_own (id serial primary key, account_id int not null references accounts(id) on delete cascade, q text not null, a text not null, w jsonb not null, pic text not null default '', created_at timestamptz not null default now());
+create index if not exists quiz_own_account on quiz_own (account_id);
 create table if not exists quiz_used (account_id int not null references accounts(id) on delete cascade, qid text not null, used_at timestamptz not null default now(), primary key (account_id, qid));
 alter table accounts add column if not exists draw_per text not null default 'song';
 alter table accounts add column if not exists draw_cap int not null default 0;
