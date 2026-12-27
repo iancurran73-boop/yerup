@@ -70,12 +70,13 @@ function Terms() {
       <p className="lead">These terms are between you, the presenter or pub that subscribes, and Ian Curran trading as Yerup. Singers use Yer Up free of charge and are covered by the house rules at the end.</p>
 
       <h2>What you get</h2>
-      <p>A page with your own QR code where singers ask for songs, and a live desk where you accept or decline them and run the list. Everything is included in the one price.</p>
+      <p>A page with your own QR code where singers ask for songs, and a live desk where you accept or decline them and run the list. Quiz, bingo and the other games are part of Yer Up Pro, which costs more.</p>
 
       <h2>Price and payment</h2>
       <ul>
         <li>£4.99 a month or £49 a year. VAT is not charged, because the business is not registered for VAT.</li>
-        <li>Your first month is free. We take your card details when you sign up and take the first payment when the free month ends, unless you cancel before then.</li>
+        <li>Yer Up Pro is £14.99 a month, or £24.99 a month for up to three venues. You ask for it by email and we switch it on.</li>
+        <li>Your first month is free, on Pro as well as the £4.99 plan. We take your card details when you sign up and take the first payment when the free month ends, unless you cancel before then.</li>
         <li>After that the subscription renews each month or each year until you cancel.</li>
         <li>If a payment fails we will email you. If it is still unpaid after 7 days, your singer page is switched off until it is paid.</li>
         <li>If we change the price we will email you at least 30 days before your next renewal.</li>
@@ -123,7 +124,7 @@ function Terms() {
 
       <h2>Law</h2>
       <p>These terms are governed by the law of England and Wales. Questions: <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.</p>
-      <p className="small">Last updated {UPDATED}.</p>
+      <p className="small">Last updated 27 December 2026.</p>
     </>
   );
 }
