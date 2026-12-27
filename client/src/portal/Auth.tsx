@@ -41,7 +41,9 @@ export default function Auth({ mode }: { mode: 'login' | 'signup' }) {
         ) : (
           <form onSubmit={go} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <h1>{mode === 'login' ? 'Sign in' : 'Start your free month'}</h1>
-            {mode === 'signup' && <p className="mut">Karaoke lists and song requests from your customers' own phones, with quiz, bingo and games nights when you add Pro. £4.99 a month or £49 a year after the free month. That is the early bird price, and it stays yours for as long as you keep your subscription. Cancel any time.</p>}
+            {mode === 'signup' && <p className="mut">Karaoke lists and song requests from your customers' own phones. £4.99 a month or £49 a year after the free month. That is the early bird price, and it stays yours for as long as you keep your subscription.</p>}
+            {mode === 'signup' && <p className="mut"><b>You add a card on the next step.</b> Nothing is taken for 30 days, and you can cancel before then.</p>}
+            {mode === 'signup' && <p className="mut">Want quiz, bingo and games too? They come with Pro, at £14.99 a month. Sign up here first, then email <a href="mailto:hello@yerup.co.uk">hello@yerup.co.uk</a> and we switch it on.</p>}
             {expired && <p className="banner warn">That link has expired or was already used. Ask for a new one.</p>}
             {mode === 'signup' && (
               <>

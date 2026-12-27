@@ -132,7 +132,7 @@ const FAQ: [string, string][] = [
   ["What if the pub's signal is poor?", "The list lives with us, not on anybody's phone, so nothing is lost. A phone or desk that drops off says so and catches up by itself when it is back. Anyone without a phone, or without signal, you add by hand in a few seconds."],
   ["Can I try it before I use it in front of a crowd?", "Yes. Open a practice night from your desk: made-up singers send requests so you can accept, decline, call the next one and undo. Nothing is counted, and it is wiped when you end it."],
   ["I run my night from KaraFun. Do I need this?", "Probably not. KaraFun has its own scan-and-queue page for its own catalogue. Yer Up is for hosts who play from VirtualDJ, discs or their own files, where nothing joins the singers' phones to your list."],
-  ["What does it cost, and can I stop?", "The first month is free. After that it is £4.99 a month, or £49 a year, for a presenter or a pub. That is the early bird price: sign up now and it stays your price for as long as you keep your subscription, even when it goes up for new sign-ups. Cancel any time from Plan and billing. Singers never pay."],
+  ["What does it cost, and can I stop?", "The first month is free. You add a card to start, and nothing is taken for 30 days. After that it is £4.99 a month, or £49 a year, for a presenter or a pub. Quiz, bingo and the other games come with Pro, at £14.99 a month. £4.99 is the early bird price: sign up now and it stays your price for as long as you keep your subscription, even when it goes up for new sign-ups. Cancel any time from Plan and billing. Singers never pay."],
   ["What happens to singers' names?", "They are deleted, with their requests, when you end the night. Only song titles and counts are kept, for your Trends page."],
   ["Does it change anything about music licences?", "No. Yer Up plays no music. It is a request list, so whatever licences your venue needs for karaoke stay exactly as they are."],
 ];
@@ -1169,8 +1169,8 @@ export default function Rota({
 
   const go = (id: string) => rootRef.current?.querySelector(`#yu-${id}`)?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
   const plans = [
-    { name: "Yer Up", text: "", go: "", m: 4.99, y: 49, unit: "a month", unitY: "a year", hot: true, line: "The early bird price, for presenters and pubs alike. Sign up now and it stays your price for as long as you keep your subscription. It will go up for new sign-ups later.", pts: ["Everything in the list above", "First month free", "Your price is kept for as long as you stay", "Cancel any time from your account", "Singers never pay and never sign up"] },
-    { name: "Yer Up Pro", m: 14.99, y: 14.99, text: "£14.99", go: "See what is in Pro", unit: "a month", unitY: "a month", hot: false, line: "Gameshow mode, for the nights that are not karaoke. One tap turns your code and your TV from song requests into a game.", pts: ["Everything in Yer Up", "A quiz with over 3,000 checked questions", "Bingo, music bingo, the wheel, a numbers draw and higher or lower", "Up to three venues for £24.99 a month"] },
+    { name: "Yer Up", text: "", go: "", m: 4.99, y: 49, unit: "a month", unitY: "a year", hot: true, line: "The early bird price, for presenters and pubs alike. Sign up now and it stays your price for as long as you keep your subscription. It will go up for new sign-ups later.", pts: ["Everything in the list above", "First month free. Add a card to start, nothing taken for 30 days", "Your price is kept for as long as you stay", "Cancel any time from your account", "Singers never pay and never sign up"] },
+    { name: "Yer Up Pro", m: 14.99, y: 14.99, text: "£14.99", go: "See what is in Pro", unit: "a month", unitY: "a month", hot: false, line: "Gameshow mode, for the nights that are not karaoke. One tap turns your code and your TV from song requests into a game. Start on the £4.99 plan, then email us and we switch Pro on.", pts: ["Everything in Yer Up", "A quiz with over 3,000 checked questions", "Bingo, music bingo, the wheel, a numbers draw and higher or lower", "Up to three venues for £24.99 a month"] },
     { name: "Pub, your own look", text: "", go: "", m: 100, y: 100, unit: "once, on top", unitY: "once, on top", hot: false, line: "The singer page designed for your pub alone: your logo, colours, typeface and style of sign.", pts: ["A look made for you and nobody else", "One payment, no extra monthly cost", "Your posters and pub screen match"] },
   ];
 
@@ -1226,7 +1226,7 @@ export default function Rota({
                       <Icon k="arrow" />
                     </i>
                   </button>
-                  <small>Early bird price: first month free, then £4.99 a month</small>
+                  <small>First month free: you add a card to start, and nothing is taken for 30 days. Then £4.99 a month for requests, or £14.99 for Pro with quiz, bingo and games.</small>
                 </div>
               </div>
             </div>
@@ -1324,9 +1324,9 @@ export default function Rota({
           {/* ------------------------------------------------ everything that is included */}
           <section className="yu-inc" id="yu-included" data-stop="0" aria-label="What is included">
             <h2 className="rta-h2 rta-rv">
-              Everything below
+              All of this
               <br />
-              <span>for the one price.</span>
+              <span>for £4.99 a month.</span>
             </h2>
             <div className="yu-inc-g">
               {INCLUDED.map(([head, items], i) => (
@@ -1579,6 +1579,8 @@ const CSS = `
 .rta-lede{font-size:.95cqi;line-height:1.45;color:var(--ink2)}
 .rta-cta{display:flex;align-items:center;gap:1.2cqi;margin-top:1.2cqi}
 .rta-cta small{font-size:.86cqi;line-height:1.35;color:var(--ink2)}
+.rta-head-r .rta-cta{flex-wrap:wrap}
+.rta-head-r .rta-cta small{flex:1 0 100%}
 .rta-stage{position:relative;margin-top:2.2cqi;display:flex;justify-content:center}
 .rta-mode{position:absolute;z-index:4;left:50%;top:0;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:.5cqi;height:2.2cqi;padding:0 1cqi 0 .3cqi;border-radius:2cqi;
   background:#fbfbfa;color:var(--ink);font-family:"Geist Mono Variable","Geist Mono",ui-monospace,monospace;font-size:.7cqi;font-weight:500;letter-spacing:.1em;text-transform:uppercase;
@@ -1890,7 +1892,7 @@ const CSS = `
 .rta-plan ul{margin:1.5cqi 0 2cqi;padding-top:1.3cqi;border-top:1px solid var(--rule);display:grid;gap:.7cqi}
 .rta-plan.hot ul{border-color:rgba(255,255,255,.1)}
 .rta-plan li{display:flex;align-items:center;gap:.6cqi;font-size:.86cqi}
-.rta-plan li svg{width:1.05cqi;height:1.05cqi;color:var(--hot);stroke-width:2.2}
+.rta-plan li svg{flex:none;width:1.05cqi;height:1.05cqi;color:var(--hot);stroke-width:2.2}
 .rta-plan .rta-btn{margin-top:auto;align-self:flex-start}
 
 /* ------------------------------------------------ closing */
