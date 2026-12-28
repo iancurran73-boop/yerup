@@ -46,7 +46,7 @@ export default function RaceDesk({ st, say }: any) {
             <div><label className="lab" htmlFor="rp">Prize money for this race</label><div className="row" style={{ marginBottom: 8 }} role="group" aria-label="Set the prize">{QUICK.map((v) => <button key={v} className={'btn s ' + (prize === v ? 'k' : 'l')} aria-pressed={prize === v} disabled={running || done} onClick={() => { setPrize(v); keep(v); }}>{v}</button>)}</div><input className="field" id="rp" maxLength={16} placeholder="Or type an amount" disabled={running || done} value={prize} {...field(setPrize)} /></div>
             <div><label className="lab" htmlFor="rc">Good cause, if you are raising money</label><input className="field" id="rc" maxLength={40} placeholder="The local hospice" disabled={running || done} value={cause} {...field(setCause)} /></div>
             <p className="small mut">Set it before each race. After a race it stays as it was until you change it.</p>
-            <p className="small mut">For the commentary, hoofs and crowd, tap Sound on once on the TV screen page itself. The commentator calls the horses by number.</p>
+            <p className="small mut">For the hoofs and crowd, tap Sound on once on the TV screen page itself. The commentary is written on the screen, and calls the horses by number.</p>
           </section>
           {r.past.length > 0 && <section className="card"><h2>Recent winners</h2><div className="row">{r.past.map((w: any, i: number) => <span className="chip" key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Dot k={w.horse} />{w.name}{w.prize ? `, ${w.prize}` : ''}</span>)}</div></section>}
           <section className="card">

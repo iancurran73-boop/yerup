@@ -2,6 +2,7 @@
 // If the recordings can't be loaded, hoofs and a crowd are made on the spot instead, without the commentator.
 import type { Race } from './model';
 import { GAP } from './caller';
+import { SPOKEN } from '../game/voice';
 import voiceUrl from './audio/commentator.mp3?url';
 import packUrl from './audio/pack.mp3?url';
 import nearUrl from './audio/near.mp3?url';
@@ -21,7 +22,7 @@ const ready: Partial<Record<Name, AudioBuffer>> = {}; let asked = false;
 /* Fetches and unpacks the recordings. Needs no tap, so it is done while the runners are on show. A file that fails is asked for again next time. */
 export function loadSounds() {
   if (asked) return; asked = true; const Off = window.OfflineAudioContext || (window as any).webkitOfflineAudioContext; if (!Off) return;
-  for (const name of Object.keys(FILES) as Name[]) (async () => { const [url, rate] = FILES[name]; ready[name] = await new Off(1, 1, rate).decodeAudioData(await bytes(url)); })().catch((e) => { asked = false; console.info('Race sound not loaded:', name, e); });
+  for (const name of Object.keys(FILES) as Name[]) if (SPOKEN || name !== 'voice') (async () => { const [url, rate] = FILES[name]; ready[name] = await new Off(1, 1, rate).decodeAudioData(await bytes(url)); })().catch((e) => { asked = false; console.info('Race sound not loaded:', name, e); });
 }
 
 export class RaceSound {

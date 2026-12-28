@@ -190,8 +190,8 @@ The Last Box: one player, 6 to 22 boxes, and a prize the host has typed into eve
 - The host sets the number of boxes, the prizes, the name of the game, who makes the offers, how many boxes are opened between offers, and whether the player may swap at the end. All of it is kept for next time. The player's name goes when the game is closed or the night ends, and after 12 hours at most.
 - Prizes are listed from worst to best. That order decides which side of the screen they are on and whether the crowd claps or groans.
 - `show.ts` holds the timing of every step. The picture (`scene3d.ts`), the captions and the sound (`sound.ts`) all follow it. `rules.ts` has the few times the server needs too.
-- The host's voice is computer-generated. The words, and where each sits in `audio/host.mp3`, are in `lines.ts`, so new lines have to be generated and added to both.
-- It is drawn in 3D with three.js. A slow screen gets a lighter version by itself, and one that can't manage 3D gets flat boxes.
+- The host's lines are captions for now: the computer-made voice is switched off in `game/voice.ts`. The words, and where each sits in `audio/host.mp3`, are in `lines.ts`, so new lines have to be generated and added to both.
+- It is drawn in 3D with three.js. `game/steady.ts` works out before the game is on show how fine a picture the screen can manage, and only changes it as the camera cuts. A game that starts in 3D stays in 3D. A screen that can't manage it gets flat boxes from the start.
 - The game's name, look and words are Yer Up's own: keep it that way, because the well-known television version belongs to someone else.
 - Yer Up takes no money and holds no prizes. The desk tells hosts to keep it free to play.
 
@@ -203,12 +203,12 @@ Eight horses run on the TV for about 45 seconds, run from the Gameshow tab. The 
 - The order is not sent anywhere before the off, and the host's desk shows the winner only once the TV has.
 - Players' names are typed in by the host. They go when the race is closed or the night ends, and after 12 hours at most.
 - Yer Up takes no money, on purpose, and there is no picking a horse by phone. Adding either could bring it under the rules for remote gambling, so ask the Gambling Commission first.
-- A commentator calls the race out loud, always by number and never by name. The words, and where each sits in `audio/commentator.mp3`, are in `caller.ts`; `model.ts` decides what is said and when. The voice is computer-generated, so new lines have to be generated and added to both files.
+- The commentary is captions for now, always by number and never by name: the computer-made voice is switched off in `game/voice.ts`. The words, and where each sits in `audio/commentator.mp3`, are in `caller.ts`; `model.ts` decides what is said and when. New lines have to be recorded and added to both files.
 - The hoofs and crowd are recordings (`sound.ts`). Browsers only allow sound after a tap, so tap Sound on once on the TV.
 - The race downloads about 5 MB of pictures and sound the first time. The browser keeps them after that.
 - Everything borrowed is credited in `client/public/race-credits.txt`, linked from the privacy page. The horse's licence requires that credit, so keep it.
-- The race is drawn in 3D with three.js (`scene3d.ts` for the course and cameras, `horse3d.ts` for the horses and jockeys). A slow screen gets a lighter version by itself, and one that can't manage 3D gets the flat drawing in `draw.ts`.
-- `horse.glb` is made from a public-domain (CC0) model. Its source is in `horse-model.txt`.
+- The race is drawn in 3D with three.js (`scene3d.ts` for the course and cameras, `horse3d.ts` for the horses and jockeys). It picks its picture quality the same way as The Last Box. A screen that can't manage 3D gets the flat drawing in `draw.ts`.
+- `horse.glb` is by henrysteve973, CC BY 4.0. Its source is in `horse-model.txt`. Its gallop doesn't join up from the last drawing to the first, so `closeLoop` in `horse3d.ts` rebuilds it as a smooth loop.
 - The bank of horse names is `client/src/race/names.ts`. Eight are drawn for each race, never the ones just used. Add or remove any you like.
 - The host sets the prize for each race. A plain number is shown in pounds.
 - Colours and silks are in `client/src/race/horses.ts`.

@@ -77,7 +77,7 @@ export default function BoxDesk({ st, say }: any) {
             <div><label className="lab" htmlFor="bp">Who's playing?</label><input className="field" id="bp" maxLength={24} placeholder="Name" value={player} onChange={(e) => setPlayer(e.target.value)} /></div>
             {empty > 0 && <p className="mut small">{empty === 1 ? '1 prize is' : `${empty} prizes are`} still empty.</p>}
             <div className="row"><button className="btn a" disabled={busy || !st.ok || empty > 0} onClick={begin}>Shuffle the boxes and start</button></div>
-            <p className="small mut">For the voice, the bell and the crowd, tap Sound on once on the TV screen page itself.</p>
+            <p className="small mut">For the bell and the crowd, tap Sound on once on the TV screen page itself.</p>
           </section>
           <section className="card">
             <h2>How it plays</h2>

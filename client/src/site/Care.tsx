@@ -7,7 +7,7 @@ const GAMES = [
   { id: 'quiz', shot: 'quiz', name: 'Quiz', line: 'One question at a time, answered out loud.', pts: ['Over 3,000 checked questions on music, TV, film, history and more', 'No phones needed: show the answer after each question and let the room shout', 'Add your own rounds with your own photos: the town in the 1960s, staff baby pictures, local landmarks', 'You choose the number of questions and how long each one stays up'] },
   { id: 'tunes', shot: 'bingo', name: 'Music bingo', line: 'Bingo with the songs they know.', pts: ['Type in your own list of songs and print the cards', 'Play the songs on your own player; Yer Up tells you which is next', 'Each song’s name goes on the TV after it has played'] },
   { id: 'cards', shot: 'cards', name: 'Higher or lower', line: 'A row of cards and a room calling out.', pts: ['Three to eight playing cards, turned one at a time', 'Everyone calls higher or lower together', 'Put your home’s own logo on the backs of the cards'] },
-  { id: 'race', shot: 'race', name: 'Horse race', line: 'A day at the races, in 45 seconds.', pts: ['Everyone picks one of eight horses and you type in who has which', 'A 3D race on the TV with a commentator, and any horse can win', 'Run as many as you like, with new horse names every time'] },
+  { id: 'race', shot: 'race', name: 'Horse race', line: 'A day at the races, in 45 seconds.', pts: ['Everyone picks one of eight horses and you type in who has which', 'A 3D race on the TV with the commentary written on screen, and any horse can win', 'Run as many as you like, with new horse names every time'] },
 ];
 
 export default function CarePage() {
