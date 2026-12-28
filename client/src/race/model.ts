@@ -57,9 +57,12 @@ export function makeRace({ seed, order, ms }: RaceSpec) {
   const places = (r: number) => order.map((_, h) => h).sort((a, b) => at(b, r) - at(a, r));
   const lead = (r: number) => at(leaderAt(ahead, r), r);
   /* The camera keeps the whole field in shot, then eases to a stop on the line and lets them gallop through. */
-  const middle = (r: number) => { let lo = 1e9, hi = -1e9; for (let h = 0; h < n; h++) { const x = ahead(h, r); lo = Math.min(lo, x); hi = Math.max(hi, x); } return (lo * 0.4 + hi * 0.6); };
+  // The front and back of the field are taken softly: a hard first and last would jolt the camera whenever one horse takes over from another.
+  const edge = (r: number, way: number) => { let sum = 0; for (let h = 0; h < n; h++) sum += Math.exp(way * 2.5 * ahead(h, r)); return (Math.log(sum) * way) / 2.5; };
+  const WEIGHTS = Array.from({ length: 13 }, (_, i) => Math.cos(((i - 6) / 7) * Math.PI / 2) ** 2), WHOLE = WEIGHTS.reduce((a, b) => a + b, 0);
+  const middle = (r: number) => 0.4 * edge(r, -1) + 0.6 * edge(r, 1);
   const camera = (r: number) => {
-    let m = 0; for (let k = -3; k <= 3; k++) m += middle(Math.max(0, r + k * 0.35)) / 7;
+    let m = 0; for (let i = 0; i < 13; i++) m += (middle(Math.max(0, r + (i - 6) * 0.22)) * WEIGHTS[i]) / WHOLE;
     const follow = travelled(r) + m - 0.35, stop = distance - 0.15, gap = stop - follow, soft = 0.7;
     return gap > soft ? follow : stop - soft * Math.exp((gap - soft) / soft);
   };

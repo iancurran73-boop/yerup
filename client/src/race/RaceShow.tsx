@@ -5,6 +5,7 @@ import { makeRace, RESULT_AT, type Race } from './model';
 import { drawHorse, drawRace, drawWinner, makeView, newStage } from './draw';
 import { loadSounds, RaceSound } from './sound';
 import type { Stage3D } from './scene3d';
+import { settle, sharp, watch } from '../game/steady';
 import '../styles/race.css';
 
 export type RaceState = { stage: 'lineup' | 'running'; names?: string[]; backers: string[]; prize: string; cause: string; id?: number; elapsed?: number; seed?: number; order?: number[]; ms?: number };
@@ -49,12 +50,17 @@ export default function RaceShow({ state, accent = '#FF7A5C', sign = 'Yer Up', s
   useEffect(() => { if (!running) return; const guess = performance.now() - state.elapsed!; if (Math.abs(guess - origin.current) > 1500) origin.current = guess; }, [state]);
 
   useEffect(loadSounds, []);
+  const level = useRef(0), fit = (scene: Stage3D) => { const r = box.current!.getBoundingClientRect(); scene.resize(Math.max(2, r.width), Math.max(2, r.height), sharp(r, level.current)); };
+  const ready = async (scene: Stage3D) => {
+    const trial = makeRace({ seed: 7, order: HORSES.map((_, k) => k), ms: 45000 }), all = () => { fit(scene); scene.warm(trial, 0); }; level.current = 0; fit(scene); if (scene.forced) { all(); return true; }
+    return settle((i) => scene.warm(trial, 0, 9000 + i * 17), (n) => { level.current = n; scene.simpler(n); }, all, () => !box.current);
+  };
   // The 3D racecourse gets ready while the runners are on show. If this screen can't draw it, the flat one is used instead.
   const [mode, setMode] = useState<'wait' | '3d' | 'flat'>('wait'), [pictures, setPictures] = useState<string[] | null>(null), stage3d = useRef<Stage3D | null>(null);
   useEffect(() => {
     let gone = false, made: Stage3D | null = null;
     (async () => {
-      try { await document.fonts?.load('800 40px "Inter Tight Variable"').catch(() => {}); const { makeStage } = await import('./scene3d'); if (gone) return; made = await makeStage(deep.current!, accent, sign); if (gone) return made.dispose(); stage3d.current = made; setPictures(made.portraits(800, 400)); setMode('3d'); }
+      try { await document.fonts?.load('800 40px "Inter Tight Variable"').catch(() => {}); const { makeStage } = await import('./scene3d'); if (gone) return; made = await makeStage(deep.current!, accent, sign); if (gone) return made.dispose(); stage3d.current = made; setPictures(made.portraits(800, 400)); if (!(await ready(made))) { stage3d.current = null; made.dispose(); made = null; throw new Error('too slow for 3D'); } if (gone) return; setMode('3d'); }
       catch (e) { if (!gone) { console.info('Using the flat race:', e); setMode('flat'); } }
     })();
     return () => { gone = true; stage3d.current = null; made?.dispose(); };
@@ -62,21 +68,18 @@ export default function RaceShow({ state, accent = '#FF7A5C', sign = 'Yer Up', s
 
   useEffect(() => {
     if (!race || mode === 'wait') return;
-    const flat = mode === 'flat', scene = stage3d.current, c = canvas.current!, x = flat ? c.getContext('2d', { alpha: false })! : null, stage = newStage(); let level = 0, count = 0, since = 0; let view: ReturnType<typeof makeView> | null = null, raf = 0, hudAt = -1e9, was = '', told = false;
+    const flat = mode === 'flat', scene = stage3d.current, c = canvas.current!, x = flat ? c.getContext('2d', { alpha: false })! : null, stage = newStage(); let angle = -1; let view: ReturnType<typeof makeView> | null = null, raf = 0, hudAt = -1e9, was = '', told = false;
     sound?.reset();
     const size = () => {
-      if (!box.current) return; const r = box.current.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2, 2200 / Math.max(r.width, r.height));
-      if (flat) { c.width = Math.max(2, Math.round(r.width * d)); c.height = Math.max(2, Math.round(r.height * d)); view = null; } else scene!.resize(Math.max(2, r.width), Math.max(2, r.height), d * [1, 0.75, 0.55][level]);
+      if (!box.current) return; if (!flat) return fit(scene!); const r = box.current.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2, 2200 / Math.max(r.width, r.height));
+      c.width = Math.max(2, Math.round(r.width * d)); c.height = Math.max(2, Math.round(r.height * d)); view = null;
     };
-    // A slow screen gets fewer pixels, then no shadows, then the flat drawing, rather than a jerky race.
-    const pace = (now: number) => {
-      if (document.visibilityState !== 'visible' || now - since > 3000) { since = now; count = 0; return; } if (++count < 45 && now - since < 1500) return;
-      const each = (now - since) / count; since = now; count = 0; if (each < 30) return; if (level < 2) { level++; if (level === 2) scene!.plain(); size(); } else if (each > 90) setMode('flat');
-    };
+    const pace = watch(level, (n) => { scene!.simpler(n); size(); });
     size(); const ro = new ResizeObserver(size); ro.observe(box.current!);
-    const frame = () => {
-      raf = requestAnimationFrame(frame); if (!flat && !scene!.forced) pace(performance.now());
-      const clock = performance.now() - origin.current, r = race.toRace(clock), end = race.ms + RESULT_AT, isWon = clock >= end;
+    // the time comes from the screen's own beat, not from when this happens to run, so the horses move evenly from one picture to the next
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame);
+      const clock = now - origin.current, r = race.toRace(clock), end = race.ms + RESULT_AT, isWon = clock >= end; if (!flat && !scene!.forced && !isWon) { const on = scene!.angle(race, clock); pace(now, on !== angle); angle = on; }
       if (isWon) { if (!told) { told = true; won.current?.(); } if (flat) drawWinner(x!, c.width, c.height, race.order[0], (clock - end) / 1000, calm()); else scene!.winner(race.order[0], (clock - end) / 1000); }
       else if (!flat) scene!.race(race, clock);
       else { view ||= makeView(c.width, c.height, accent); drawRace(x!, view, race, clock, stage, calm()); }

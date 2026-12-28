@@ -115,7 +115,7 @@ function trees(spots: [number, number, number][], leaves: T.Texture) {
     // both sides of a leaf are lit as the outside of the crown is, or the backs would show as dark cards
     const leafy = new T.MeshLambertMaterial({ map: leaves, alphaTest: 0.4, side: T.DoubleSide, vertexColors: true }); leafy.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;'); };
     const tops = new T.InstancedMesh(geo, leafy, mine.length), hearts = new T.InstancedMesh(heart, new T.MeshLambertMaterial({ color: '#46592B' }), mine.length), trunks = new T.InstancedMesh(bark, mat('#4A3A2C'), mine.length), o = new T.Object3D(), c = new T.Color();
-    mine.forEach(([x, z, s], i) => { o.position.set(x, -0.05, z); o.rotation.y = hash(i + kind * 50) * 7; o.scale.set(s * (0.9 + hash(i + 3) * 0.35), s * (0.9 + hash(i + 8) * 0.45), s * (0.9 + hash(i + 6) * 0.3)); o.updateMatrix(); for (const m of [tops, hearts, trunks]) m.setMatrixAt(i, o.matrix); tops.setColorAt(i, c.set(['#CFC9A4', '#AFB895', '#DACB9A', '#9FAC8A', '#DCC48E'][Math.floor(hash(i + kind * 31) * 5)])); }); tops.castShadow = true; g.add(tops, hearts, trunks);
+    mine.forEach(([x, z, s], i) => { o.position.set(x, -0.05, z); o.rotation.y = hash(i + kind * 50) * 7; o.scale.set(s * (0.9 + hash(i + 3) * 0.35), s * (0.9 + hash(i + 8) * 0.45), s * (0.9 + hash(i + 6) * 0.3)); o.updateMatrix(); for (const m of [tops, hearts, trunks]) m.setMatrixAt(i, o.matrix); tops.setColorAt(i, c.set(['#CFC9A4', '#AFB895', '#DACB9A', '#9FAC8A', '#DCC48E'][Math.floor(hash(i + kind * 31) * 5)])); }); g.add(tops, hearts, trunks);
   }
   return g;
 }
@@ -149,7 +149,7 @@ function stalls(start: number, accent: string) {
 }
 
 /* ------------------------------------------------------------------ the stage */
-export type Stage3D = { race(r: Race, clock: number): void; winner(k: number, t: number): void; portraits(w: number, h: number): string[]; resize(w: number, h: number, dpr: number): void; plain(): void; forced: boolean; dispose(): void };
+export type Stage3D = { race(r: Race, clock: number): void; winner(k: number, t: number): void; portraits(w: number, h: number): string[]; resize(w: number, h: number, dpr: number): void; simpler(step: number): void; warm(r: Race, winner: number, clock?: number): number; angle(r: Race, clock: number): number; forced: boolean; dispose(): void };
 export async function makeStage(el: HTMLCanvasElement, accent: string, sign: string): Promise<Stage3D> {
   // No graphics card worth the name means no 3D: the caller falls back to the flat drawing, which runs on anything.
   let force = false; try { force = localStorage.getItem('yu-race-3d') === 'on'; } catch { /* storage is off */ }
@@ -212,7 +212,9 @@ export async function makeStage(el: HTMLCanvasElement, accent: string, sign: str
   }
   let W = 16, H = 9, last = 0, steps: number[] = []; const look = V(), wide = () => W / H > 1.1;
   const view = (from: T.Vector3, to: T.Vector3, fov: number, shake: number, t: number, lift = true) => { cam.position.copy(from).setY(from.y + (wide() || !lift ? 0 : from.distanceTo(to) * 0.42)).add(V(Math.sin(t * 1.7) * shake, Math.sin(t * 2.3) * shake, Math.sin(t * 1.3) * shake)); look.copy(to); cam.lookAt(look); cam.fov = wide() ? fov : 2 * Math.atan(Math.tan((fov * Math.PI) / 360) * (W / H < 0.8 ? 1.72 : 1.35)) * 180 / Math.PI; cam.aspect = W / H; cam.updateProjectionMatrix(); };
-  const light = (p: T.Vector3) => { sun.target.position.copy(p); sun.position.copy(p).addScaledVector(SUN, 70); };
+  // The shadows move with the field in whole dots of the shadow picture. Moving smoothly, their edges would crawl.
+  const across = V(0, 1, 0).cross(SUN).normalize(), along = V().crossVectors(SUN, across), DOT = 52 / 2048;
+  const light = (p: T.Vector3) => { const x = p.dot(across), y = p.dot(along); sun.target.position.copy(p).addScaledVector(across, Math.round(x / DOT) * DOT - x).addScaledVector(along, Math.round(y / DOT) * DOT - y); sun.position.copy(sun.target.position).addScaledVector(SUN, 70); };
 
   /* The director. Which camera is on air depends only on the clock, so every screen cuts at the same moment. */
   function direct(race: Race, clock: number, r: number) {
@@ -241,7 +243,7 @@ export async function makeStage(el: HTMLCanvasElement, accent: string, sign: str
     live.t.value = now + 20; (dome.material as T.ShaderMaterial).uniforms.t.value = now; live.joy.value = clock < 0 ? 0.12 : 0.15 + 0.75 * smooth(0.6, 1, clock / rc.ms); direct(rc, clock, r);
     const go = smooth(0, 1.3, r), drive = 0.6 + 0.9 * smooth(0.7, 1, clock / rc.ms); let mid = V();
     runners.forEach((R3, k) => {
-      const run = rc.at(k, r) * LENGTH, u = run - D, q = place(u - NOSE, lane(k)), bend = q.turn > 0 && q.turn < Math.PI ? 1 : 0; R3.root.visible = R3.tag.visible = true; R3.root.position.copy(q.p); R3.root.rotation.set(0, q.turn + Math.PI / 2, 0); R3.root.rotateZ(0.07 * bend * go); R3.pose(run, go, now + 9, drive); mid.add(q.p);
+      const run = rc.at(k, r) * LENGTH, u = run - D, q = place(u - NOSE, lane(k)), bend = smooth(0, 0.3, q.turn) * (1 - smooth(Math.PI - 0.3, Math.PI, q.turn)); R3.root.visible = R3.tag.visible = true; R3.root.position.copy(q.p); R3.root.rotation.set(0, q.turn + Math.PI / 2, 0); R3.root.rotateZ(0.07 * bend * go); R3.pose(run, go, now + 9, drive); mid.add(q.p);
       R3.tag.position.copy(place(u - NOSE + 0.5, lane(k), 0).p); tagSize(R3.tag, 2.72); (R3.tag.material as T.SpriteMaterial).opacity = smooth(-2600, -1500, clock);
       const step = Math.floor(run / 1.05); if (dt > 0 && go > 0.5 && steps[k] !== undefined && step !== steps[k]) { const back = place(u - NOSE - 0.8, lane(k) + (Math.random() - 0.5) * 0.4, 0.08), dir = place(u - NOSE + 0.2, lane(k)).p.sub(back.p).setY(0).normalize(); for (let i = 0; i < 3; i++) { const b = P[nextBit++ % N]; b.p.copy(back.p); b.v.copy(dir).multiplyScalar(3 + Math.random() * 5).add(V((Math.random() - 0.5) * 2, 2 + Math.random() * 3.4, (Math.random() - 0.5) * 2)); b.life = 1; b.s = 0.025 + Math.random() * 0.05; } if (step % 2 === 0) { const f = puffs[nextPuff++ % puffs.length]; f.life = 1; f.s.position.copy(back.p).setY(0.25); } } steps[k] = step;
     });
@@ -264,5 +266,14 @@ export async function makeStage(el: HTMLCanvasElement, accent: string, sign: str
     for (const R3 of runners) { s.background = new T.Color(HORSES[R3.k].colour).lerp(new T.Color('#F1E9DA'), 0.62); s.add(R3.root); R3.root.visible = true; R3.root.position.set(0, 0, 0); R3.root.rotation.set(0, Math.PI / 2 - 0.5, 0); R3.pose(0, 0, 2, 0); c.position.set(0.2, 1.75, 9.2); c.lookAt(0.12, 1.34, 0); gl.render(s, c); out.push(el.toDataURL('image/jpeg', 0.88)); scene.add(R3.root); }
     gl.setPixelRatio(pr); gl.setSize(size.x, size.y, false); return out;
   }
-  return { race, winner, portraits, forced: force, resize: (w, h, dpr) => { W = w; H = h; gl.setPixelRatio(dpr); gl.setSize(w, h, false); shot.setSize(Math.round(w * dpr), Math.round(h * dpr)); pass.uniforms.px.value.set(1 / (w * dpr), 1 / (h * dpr)); still = true; }, plain: () => { sun.castShadow = false; fancy = false; }, dispose: () => { scene.traverse((o: any) => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { m.map?.dispose(); m.dispose(); } }); shot.depthTexture?.dispose(); shot.dispose(); pass.dispose(); pm.dispose(); env.dispose(); gl.dispose(); } };
+  /* What a slower screen goes without. The moving blur goes first, as it costs the most and is missed the least. */
+  function simpler(step: number) { if (step >= 1) fancy = false; sun.castShadow = step < 3; }
+  /* Draws every camera angle once before the race, so nothing is being got ready while the horses are running, or one moment of it,
+     and says how long that took. Reading a dot back makes the browser wait until the picture is really done. */
+  const dot = new Uint8Array(4), ctx = gl.getContext();
+  function warm(rc: Race, first: number, clock?: number) {
+    const from = performance.now(); if (clock !== undefined) race(rc, clock); else { for (const k of [-0.09, 0.01, 0.1, 0.2, 0.35, 0.5, 0.6, 0.7, 0.85, 0.99]) { race(rc, k * rc.ms); race(rc, k * rc.ms + 16); } winner(first, 1); }
+    ctx.readPixels(0, 0, 1, 1, ctx.RGBA, ctx.UNSIGNED_BYTE, dot); last = 0; angle = -1; return performance.now() - from;
+  }
+  return { race, winner, portraits, forced: force, resize: (w, h, dpr) => { W = w; H = h; gl.setPixelRatio(dpr); gl.setSize(w, h, false); shot.setSize(Math.round(w * dpr), Math.round(h * dpr)); pass.uniforms.px.value.set(1 / (w * dpr), 1 / (h * dpr)); still = true; }, simpler, warm, angle: cutAt, dispose: () => { scene.traverse((o: any) => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { m.map?.dispose(); m.dispose(); } }); shot.depthTexture?.dispose(); shot.dispose(); pass.dispose(); pm.dispose(); env.dispose(); gl.dispose(); } };
 }

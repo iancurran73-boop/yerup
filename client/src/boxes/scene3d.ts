@@ -52,7 +52,7 @@ function card(text: string) {
   });
 }
 
-export type BoxStage = { draw(s: BoxState, t: number, now: number): void; resize(w: number, h: number, dpr: number, free: { x: number; y: number; w: number; h: number }): void; plain(level: number): void; forced: boolean; dispose(): void };
+export type BoxStage = { draw(s: BoxState, t: number, now: number): void; resize(w: number, h: number, dpr: number, free: { x: number; y: number; w: number; h: number }): void; simpler(step: number): void; trial(s: BoxState, t: number): number; forced: boolean; dispose(): void };
 export async function makeBar(el: HTMLCanvasElement, accent: string, sign: string): Promise<BoxStage> {
   // No graphics card worth the name means no 3D: the caller shows the flat boxes, which run on anything.
   let force = false; try { force = localStorage.getItem('yu-race-3d') === 'on'; } catch { /* storage is off */ }
@@ -88,10 +88,11 @@ export async function makeBar(el: HTMLCanvasElement, accent: string, sign: strin
     const root = new T.Group(), lid = new T.Group(), add = (g: T.BufferGeometry, m: T.Material, to: T.Object3D) => { const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = true; to.add(o); return o; };
     add(parts.body, oakM, root); add(parts.brass, brass, root); add(parts.lining, velvet, root); add(parts.lid, oakM, lid); add(parts.lidBrass, brass, lid); add(parts.lidLining, velvet, lid); lid.position.set(0, BH, -BD / 2); root.add(lid); const front = add(face, plateOf(0), root); front.position.set(0, 0.09, BD / 2 + 0.0015); front.castShadow = false;
     const paper = new T.MeshStandardMaterial({ roughness: 0.75, emissive: '#ffffff', emissiveIntensity: 0.2 }), c = add(new RoundedBoxGeometry(0.286, 0.173, 0.004, 2, 0.002), new T.MeshStandardMaterial({ color: '#F6EFDC', roughness: 0.8 }), root), print = new T.Mesh(new T.PlaneGeometry(0.284, 0.171), paper); print.position.z = 0.0022; c.add(print);
-    const glow = new T.PointLight('#FFC777', 0, 0.25, 2); glow.position.set(0, 0.15, 0); root.add(glow); const halo = new T.Sprite(new T.SpriteMaterial({ map: haloMap, blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 })); halo.scale.set(0.9, 0.7, 1); halo.position.set(0, 0.24, -0.05); root.add(halo); root.visible = false; scene.add(root); return { root, lid, front, card: c, paper, glow, halo, text: '' };
+    const glow = new T.PointLight('#FFC777', 0, 0.25, 2); glow.position.set(0, 0.15, 0); root.add(glow); const halo = new T.Sprite(new T.SpriteMaterial({ map: haloMap, blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 })); halo.scale.set(0.9, 0.7, 1); halo.position.set(0, 0.24, -0.05); root.add(halo); root.position.y = -40; scene.add(root);   // out of sight, never hidden: hiding its light would make every surface be got ready again
+    return { root, lid, front, card: c, paper, glow, halo, text: '' };
   };
   const hero = working(), own = working();
-  const put = (b: Live, box: number, x: number, z: number, turn: number) => { b.root.visible = true; b.root.position.set(x, TOP, z); b.root.rotation.y = turn; b.front.material = plateOf(box); };
+  const put = (b: Live, box: number, x: number, z: number, turn: number) => { b.root.position.set(x, TOP, z); b.root.rotation.y = turn; b.front.material = plateOf(box); };
   /* k is seconds since the lid began to lift; under 0 it is shut. */
   const lift = (b: Live, text: string, k: number) => {
     const o = clamp((k + 0.45) / 0.75), turn = o <= 0 ? 0 : 1 + 2.1 * (o - 1) ** 3 + 1.1 * (o - 1) ** 2, up = ease(-0.1, 0.65, k); b.lid.rotation.x = -turn * 1.92; b.card.visible = k > -0.5; b.card.position.set(0, mix(0.1, 0.262, up), mix(0, -0.015, up)); b.card.rotation.x = mix(-0.02, -0.12, up); const lit = k < -0.45 ? 0 : clamp((k + 0.45) * 2.4) * (0.45 + 0.55 * Math.exp(-Math.max(0, k) * 0.9)); b.glow.intensity = 0.6 * lit; b.halo.material.opacity = 0.85 * lit;
@@ -166,7 +167,7 @@ export async function makeBar(el: HTMLCanvasElement, accent: string, sign: strin
     if (builtFor !== s.prizes.length) build(s.prizes.length); const { kind, box } = s.act, list = lids(s), two = kind === 'last' || kind === 'reveal' || (s.stage === 'final' && !(kind === 'open' && t < OPEN_MS)), other = two || s.stage === 'final' ? otherBox(s) : -1; tense = tension(s, t);
     // on the shelves: every box that hasn't been opened or kept. One being opened leaves its place when the camera cuts away.
     slots.forEach((p, i) => { const shown = i !== (s.mine ?? -1) ? !(s.opened.some((o) => o.box === i) && !(kind === 'open' && box === i && t < 1150)) && !(two && i === other) : kind === 'mine' && t < 1000; O.position.copy(p); O.rotation.set(0, (hash(i + 3) - 0.5) * 0.05, 0); O.scale.setScalar(shown ? 1 : 0); O.updateMatrix(); woods.setMatrixAt(i, O.matrix); brasses.setMatrixAt(i, O.matrix); fronts[i].visible = shown; }); woods.instanceMatrix.needsUpdate = brasses.instanceMatrix.needsUpdate = true;
-    hero.root.visible = own.root.visible = false; let hot: T.Vector3 | null = null, win = -1;
+    for (const b of [hero, own]) b.root.position.y = -40; let hot: T.Vector3 | null = null, win = -1;
     const ownAt = two ? V(0.27, 0, HZ) : V(OX, 0, OZ), heroAt = two ? V(-0.27, 0, HZ) : V(HX, 0, HZ);
     if (s.mine !== null && !(kind === 'mine' && t < 1000)) { put(own, s.mine, ownAt.x, ownAt.z, two ? -0.1 : -0.2); const l = list.find((x) => x.box === s.mine); if (l || s.inside) lift(own, s.prizes[s.inside![s.mine]], l ? (t - l.at) / 1000 : 9); else lift(own, '', -9); }
     if (kind === 'open' && t >= 1150 && t < OPEN_MS) { const l = list[0]; put(hero, l.box, HX, HZ, 0.08); lift(hero, s.prizes[l.prize], (t - l.at) / 1000); }
@@ -186,5 +187,8 @@ export async function makeBar(el: HTMLCanvasElement, accent: string, sign: strin
     if (!fancy) { gl.render(scene, cam); return; } gl.setRenderTarget(shot); gl.render(scene, cam); const q = pass.uniforms.px.value; soften(shot.texture, glowB, q.x * 4, 0, 1); soften(glowB.texture, glowA, 0, q.y * 4, 0); gl.setRenderTarget(null); gl.render(screen, flat);
   }
   const resize = (w: number, h: number, dpr: number, f: typeof free) => { W = w; H = h; free = f; gl.setPixelRatio(dpr); gl.setSize(w, h, false); const x = Math.round(w * dpr), y = Math.round(h * dpr); shot.setSize(x, y); glowA.setSize(x >> 2, y >> 2); glowB.setSize(x >> 2, y >> 2); pass.uniforms.px.value.set(1 / x, 1 / y); pass.uniforms.lens.value = 0; };
-  return { draw, resize, forced: force, plain(level) { if (level >= 2) { fancy = false; key.castShadow = false; } }, dispose() { shelf?.traverse((o: any) => o.geometry?.dispose()); scene.traverse((o: any) => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { m.map?.dispose(); m.dispose(); } }); shot.dispose(); glowA.dispose(); glowB.dispose(); blur.dispose(); pass.dispose(); gl.dispose(); } };
+  return { draw, resize, forced: force, simpler(step) { fancy = step < 1; key.castShadow = step < 3; },
+    // Draws one moment and says how long it took. Reading a dot back makes the browser wait until the picture is really done.
+    trial(s, t) { const from = performance.now(), ctx = gl.getContext(); draw(s, t, from / 1000); ctx.readPixels(0, 0, 1, 1, ctx.RGBA, ctx.UNSIGNED_BYTE, new Uint8Array(4)); return performance.now() - from; },
+    dispose() { shelf?.traverse((o: any) => o.geometry?.dispose()); scene.traverse((o: any) => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { m.map?.dispose(); m.dispose(); } }); shot.dispose(); glowA.dispose(); glowB.dispose(); blur.dispose(); pass.dispose(); gl.dispose(); } };
 }

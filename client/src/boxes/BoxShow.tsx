@@ -4,13 +4,14 @@ import { cues, lids, otherBox, saying, type BoxState } from './show';
 import { OPEN_MS, OTHER_AT, SHOWN_AT } from './rules';
 import { loadSounds, type BoxSound } from './sound';
 import type { BoxStage } from './scene3d';
+import { settle, sharp, watch } from '../game/steady';
 import '../styles/race.css';
 import '../styles/boxes.css';
 
 /* The boxes drawn flat, for a screen that can't manage the 3D bar. */
 function Flat({ s, t }: { s: BoxState; t: number }) {
   const list = lids(s), up = [...list].reverse().find((l) => t >= l.at - 2400), other = s.stage === 'final' || s.stage === 'over' ? otherBox(s) : -1, big = s.act.kind === 'open' && t >= OPEN_MS ? undefined : up;
-  if (s.act.kind === 'offer' && t < 2600) return <div className="bx-flat"><b className="bx-ding" aria-hidden="true">🔔</b></div>;
+  if (s.act.kind === 'offer' && t < 2600) return <div className="bx-flat"><svg className="bx-ding" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 8a6 6 0 0 1 6 6v3c15 3 22 15 22 31 0 17 4 23 10 29v5H12v-5c6-6 10-12 10-29 0-16 7-28 22-31v-3a6 6 0 0 1 6-6z" /><circle cx="50" cy="89" r="7" /></svg></div>;
   if (big) return <div className="bx-flat"><div className={'bx-one' + (t >= big.at - 300 ? ' open' : '')} key={big.box}><p>{s.prizes[big.prize]}</p><div><i>{big.box + 1}</i></div></div></div>;
   return <div className="bx-flat"><ol style={{ '--n': Math.ceil(Math.sqrt(s.prizes.length * 1.2)) } as CSSProperties}>{s.prizes.map((_, i) => <li key={i} className={i === s.mine ? 'own' : s.opened.some((o) => o.box === i) || (s.stage === 'over' && s.act.kind === 'last' && i === other) ? 'gone' : ''}><i>{i + 1}</i></li>)}</ol></div>;
 }
@@ -21,21 +22,27 @@ export default function BoxShow({ state: s, accent = '#FF7A5C', sign = 'Yer Up',
   // This screen's own clock for the step, set from the server's when the step arrives, and put right only if it is well out.
   const origin = useRef(0), step = useRef(0), heard = useRef<BoxState | null>(null); if (heard.current !== s) { heard.current = s; const guess = performance.now() - s.act.elapsed; if (step.current !== s.act.at || Math.abs(guess - origin.current) > 1500) { step.current = s.act.at; origin.current = guess; } }
   useEffect(loadSounds, []);
+  const level = useRef(0), fit = (bar: BoxStage) => {
+    if (!box.current) return; const r = box.current.getBoundingClientRect(), hole = box.current.querySelector('.bx-hole')?.getBoundingClientRect(); if (r.width < 2) return;
+    bar.resize(r.width, r.height, sharp(r, level.current), hole && hole.width ? { x: (hole.x - r.x) / r.width, y: (hole.y - r.y) / r.height, w: hole.width / r.width, h: hole.height / r.height } : { x: 0, y: 0, w: 1, h: 1 });
+  };
+  /* Draws every kind of shot once before the game is on show, so that nothing is being got ready while a lid lifts. */
+  const ready = async (bar: BoxStage) => {
+    const now = live.current.s, inside = now.prizes.map((_, i) => i), shot = (kind: BoxState['act']['kind'], more: Partial<BoxState> = {}): BoxState => ({ ...now, stage: 'open', mine: 0, opened: [{ box: 1, prize: 1 }], inside: null, act: { kind, at: 0, box: 1, elapsed: 0 }, ...more });
+    const last = shot('last', { stage: 'over', inside, opened: inside.slice(2).map((i) => ({ box: i, prize: i })) }), lid = shot('open'), all = () => { fit(bar); for (const [s, t] of [[shot('start', { stage: 'pick', mine: null, opened: [] }), 0], [shot('mine'), 500], [shot('mine'), 3000], [lid, 600], [lid, 4000], [shot('offer', { stage: 'offer' }), 900], [last, 7000], [last, 11000]] as [BoxState, number][]) bar.trial(s, t); };
+    level.current = 0; fit(bar); if (bar.forced) { all(); return true; }
+    return settle((i) => bar.trial(lid, 3600 + i * 17), (n) => { level.current = n; bar.simpler(n); }, all, () => !box.current);
+  };
   useEffect(() => {
     let gone = false, made: BoxStage | null = null;
-    (async () => { try { await document.fonts?.load('800 40px "Inter Tight Variable"').catch(() => {}); const { makeBar } = await import('./scene3d'); if (gone) return; made = await makeBar(canvas.current!, accent, sign); if (gone) return made.dispose(); stage.current = made; setMode('3d'); } catch (e) { if (!gone) { console.info('Using the flat boxes:', e); setMode('flat'); } } })();
+    (async () => { try { await document.fonts?.load('800 40px "Inter Tight Variable"').catch(() => {}); const { makeBar } = await import('./scene3d'); if (gone) return; made = await makeBar(canvas.current!, accent, sign); if (gone) return made.dispose(); if (!(await ready(made))) { const slow = made; made = null; slow.dispose(); throw new Error('too slow for 3D'); } if (gone) return; stage.current = made; setMode('3d'); } catch (e) { if (!gone) { console.info('Using the flat boxes:', e); setMode('flat'); } } })();
     return () => { gone = true; stage.current = null; made?.dispose(); };
   }, [accent, sign]);
   useEffect(() => {
-    if (mode === 'wait') return; const bar = mode === '3d' ? stage.current : null; let raf = 0, level = 0, count = 0, since = 0, told = -1e9;
-    const size = () => {
-      if (!box.current || !bar) return; const r = box.current.getBoundingClientRect(), hole = box.current.querySelector('.bx-hole')?.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2, 2200 / Math.max(r.width, r.height)); if (r.width < 2) return;
-      bar.resize(r.width, r.height, d * [1, 0.75, 0.6][level], hole && hole.width ? { x: (hole.x - r.x) / r.width, y: (hole.y - r.y) / r.height, w: hole.width / r.width, h: hole.height / r.height } : { x: 0, y: 0, w: 1, h: 1 });
-    };
-    // A slow screen gets fewer pixels, then a plainer picture, then the flat boxes.
-    const pace = (t: number) => { if (document.visibilityState !== 'visible' || t - since > 3000) { since = t; count = 0; return; } if (++count < 45 && t - since < 1500) return; const each = (t - since) / count; since = t; count = 0; if (each < 34) return; if (level < 2) { level++; if (level === 2) bar!.plain(2); size(); } else if (each > 110) setMode('flat'); };
+    if (mode === 'wait') return; const bar = mode === '3d' ? stage.current : null; let raf = 0, told = -1e9, act = -1;
+    const size = () => { if (bar) fit(bar); }, pace = watch(level, (n) => { bar!.simpler(n); size(); });
     size(); const ro = new ResizeObserver(size); ro.observe(box.current!); const hole = box.current!.querySelector('.bx-hole'); if (hole) ro.observe(hole);
-    const frame = () => { raf = requestAnimationFrame(frame); const p = performance.now(), t = p - origin.current, { s, sound } = live.current; if (bar) { if (!bar.forced) pace(p); bar.draw(s, t, p / 1000); } sound?.tick(s, t); if (p - told > 120) { told = p; setNow(t); } };
+    const frame = (p: number) => { raf = requestAnimationFrame(frame); const t = p - origin.current, { s, sound } = live.current; if (bar) { if (!bar.forced) pace(p, act !== s.act.at); act = s.act.at; bar.draw(s, t, p / 1000); } sound?.tick(s, t); if (p - told > 120) { told = p; setNow(t); } };
     raf = requestAnimationFrame(frame); return () => { cancelAnimationFrame(raf); ro.disconnect(); };
   }, [mode]);
   useEffect(() => () => sound?.quiet(), [sound]);
