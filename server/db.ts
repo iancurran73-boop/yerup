@@ -170,6 +170,9 @@ alter table accounts add column if not exists quiz_rest_weeks int not null defau
 alter table accounts add column if not exists game text not null default 'quiz';
 -- '' is the standard plan, 'pro' is Pro for one presenter or venue, 'venues' is Pro for up to three sites on one bill.
 alter table accounts add column if not exists plan text not null default '';
+-- The horse race and The Last Box. Each holds what has been drawn, so neither ever leaves the server with the rest of the account.
+alter table accounts add column if not exists race jsonb;
+alter table accounts add column if not exists boxes jsonb;
 create table if not exists shows (account_id int primary key references accounts(id) on delete cascade, kind text not null, config jsonb not null, state jsonb not null, updated_at timestamptz not null default now());
 create table if not exists quizzes (id serial primary key, account_id int not null references accounts(id) on delete cascade, config jsonb not null, questions jsonb not null, pos int not null default -1, phase text not null default 'lobby', asked_at timestamptz, created_at timestamptz not null default now(), ended_at timestamptz);
 create table if not exists quiz_teams (id serial primary key, quiz_id int not null references quizzes(id) on delete cascade, name text not null, token text not null, score int not null default 0, ms bigint not null default 0, unique (quiz_id, token));

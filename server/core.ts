@@ -360,6 +360,7 @@ export async function endNight(night: any) {
   } catch (e) { console.error('night report failed', e); }
   try { await saveSongCounts(night); } catch (e) { console.error('song counts failed', e); }
   await q('delete from requests where night_id = $1', [night.id]);
+  await q("update accounts set race = null, boxes = boxes - 'game' where id = $1", [night.account_id]);   // names typed into the horse race and The Last Box go too
   await q('delete from singers where night_id = $1', [night.id]);
   // the undo note and the draw both hold a name, so they go with the names
   await q('update nights set ended_at = now(), undo = null, draw = null where id = $1', [night.id]);

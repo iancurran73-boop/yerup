@@ -1,4 +1,5 @@
 // Gameshow mode, the other games: bingo (UK 90-ball), the wheel, the numbers draw and higher or lower with playing cards.
+// The Last Box and the horse race have files of their own: boxes.ts and race.ts.
 // The host runs every game from the desk. Yer Up never sells tickets or spins and never takes or pays out money.
 import { Router } from 'express';
 import { randomInt } from 'node:crypto';
@@ -6,9 +7,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { UPLOADS, looksLike } from './admin';
 import { q, one } from './db';
+import { runnersForPhone } from './race';
 import { Problem, wrap, guard, clean, rude, standing, changed, inTurn, rand } from './core';
 
-export const GAMES = ['quiz', 'bingo', 'tunes', 'wheel', 'draw', 'cards'];
+export const GAMES = ['quiz', 'bingo', 'tunes', 'wheel', 'draw', 'cards', 'boxes', 'race'];
 const int = (v: any, lo: number, hi: number, d: number) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 const shuffled = (n: number) => { const a = Array.from({ length: n }, (_, i) => i + 1); for (let i = n - 1; i > 0; i--) { const j = randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
@@ -205,5 +207,5 @@ shows.get('/api/p/:slug/show', wrap(async (req, res) => {
   const a = /^[a-z0-9-]{1,60}$/.test(req.params.slug) ? await one('select * from accounts where slug = $1', [req.params.slug]) : null;
   if (!a) throw new Problem(404, 'No such page.');
   const on = a.gameshow && a.pro && standing(a).ok;
-  res.json({ on, game: a.game, name: a.name, colour: a.colour, show: on ? view(await showOf(a.id), a) : null });
+  res.json({ on, game: a.game, name: a.name, colour: a.colour, show: on ? view(await showOf(a.id), a) : null, runners: on && a.game === 'race' ? runnersForPhone(a) : null });
 }));

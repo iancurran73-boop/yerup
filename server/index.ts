@@ -10,6 +10,8 @@ import { billing } from './billing';
 import { pages } from './pages';
 import { game } from './quiz';
 import { shows } from './games';
+import { race } from './race';
+import { boxes } from './boxes';
 import { help } from './help';
 
 
@@ -39,6 +41,8 @@ app.use(billing);
 app.use(pub);
 app.use(game);
 app.use(shows);
+app.use(race);
+app.use(boxes);
 app.use(help);
 app.use(portal);
 app.use(admin);
@@ -61,6 +65,9 @@ async function tidy() {
   for (const night of await q("select * from nights where ended_at is null and opened_at < now() - interval '24 hours'")) await endNight(night);
   await q("delete from login_tokens where expires_at < now() - interval '1 day'");
   await q('delete from sessions where expires_at < now()');
+  // players' names in the horse race and The Last Box go after 12 hours at most
+  await q("update accounts set race = null where race is not null and (race->>'touched')::bigint < $1", [Date.now() - 12 * 3600e3]);
+  await q("update accounts set boxes = boxes - 'game' where (boxes->'game'->>'touched')::bigint < $1", [Date.now() - 12 * 3600e3]);
 }
 
 const port = Number(process.env.PORT || 3000);

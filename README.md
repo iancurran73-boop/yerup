@@ -170,7 +170,7 @@ Pro (£14.99 a month, for a presenter or a venue) adds gameshow mode. Until card
 
 ### The other games
 
-In the Gameshow tab the host picks which game the QR code and the TV show: quiz, bingo, the wheel, the numbers draw or higher or lower.
+In the Gameshow tab the host picks which game the QR code and the TV show: quiz, bingo, music bingo, the wheel, the numbers draw, higher or lower, The Last Box or the horse race.
 
 - Bingo is UK 90-ball. Each game has its own tickets: set the game up, then press Print tickets (strips of six, one strip to a page). The host calls each number, or sets it to call by itself, and the laptop can speak the calls. A ticket is checked by typing its number, such as 12-4. Tickets are worked out from the game, not stored, so ending a game ends its tickets.
 - The wheel takes up to 24 items in the host's own words. The host spins it; spins are never sold.
@@ -181,6 +181,39 @@ In the Gameshow tab the host picks which game the QR code and the TV show: quiz,
 - Higher or lower deals a row of three to eight playing cards and turns the first. The room calls higher or lower and the host presses it. Aces are high, the same value twice is wrong, and the card showing can be changed once a row. The backs of the cards carry the account's Yer Up character, or the venue's own picture (PNG, JPG or WebP under 600 KB, uploaded in the Gameshow tab and kept in the uploads folder). Cards not yet turned never leave the server.
 - Every call, spin and draw is picked at random on the server and the results are kept in a record the host can open.
 - Prize rules are the venue's to follow. The portal reminds the host of the bingo rules for pubs: adults only, no charge to play beyond the stake, no more than £5 a person a game, everything staked paid out.
+
+### The Last Box
+
+The Last Box: one player, 6 to 22 boxes, and a prize the host has typed into every one. The player keeps a box, opens the others round by round, and turns down offers until two are left. It is run from the Gameshow tab. The code is in `client/src/boxes/` and `server/boxes.ts`.
+
+- The server shuffles the prizes when the host starts a game, and never sends what is in a box until that box is opened. The host's desk is told a moment after the TV shows it.
+- The host sets the number of boxes, the prizes, the name of the game, who makes the offers, how many boxes are opened between offers, and whether the player may swap at the end. All of it is kept for next time. The player's name goes when the game is closed or the night ends, and after 12 hours at most.
+- Prizes are listed from worst to best. That order decides which side of the screen they are on and whether the crowd claps or groans.
+- `show.ts` holds the timing of every step. The picture (`scene3d.ts`), the captions and the sound (`sound.ts`) all follow it. `rules.ts` has the few times the server needs too.
+- The host's voice is computer-generated. The words, and where each sits in `audio/host.mp3`, are in `lines.ts`, so new lines have to be generated and added to both.
+- It is drawn in 3D with three.js. A slow screen gets a lighter version by itself, and one that can't manage 3D gets flat boxes.
+- The game's name, look and words are Yer Up's own: keep it that way, because the well-known television version belongs to someone else.
+- Yer Up takes no money and holds no prizes. The desk tells hosts to keep it free to play.
+
+### The horse race
+
+Eight horses run on the TV for about 45 seconds, run from the Gameshow tab. The code is in `client/src/race/` (drawing, sound, how the race unfolds) and `server/race.ts`.
+
+- The server draws the finishing order at random when the host starts the race. Every horse has a one in eight chance, whatever it looks like on the way round.
+- The order is not sent anywhere before the off, and the host's desk shows the winner only once the TV has.
+- Players' names are typed in by the host. They go when the race is closed or the night ends, and after 12 hours at most.
+- Yer Up takes no money, on purpose, and there is no picking a horse by phone. Adding either could bring it under the rules for remote gambling, so ask the Gambling Commission first.
+- A commentator calls the race out loud, always by number and never by name. The words, and where each sits in `audio/commentator.mp3`, are in `caller.ts`; `model.ts` decides what is said and when. The voice is computer-generated, so new lines have to be generated and added to both files.
+- The hoofs and crowd are recordings (`sound.ts`). Browsers only allow sound after a tap, so tap Sound on once on the TV.
+- The race downloads about 5 MB of pictures and sound the first time. The browser keeps them after that.
+- Everything borrowed is credited in `client/public/race-credits.txt`, linked from the privacy page. The horse's licence requires that credit, so keep it.
+- The race is drawn in 3D with three.js (`scene3d.ts` for the course and cameras, `horse3d.ts` for the horses and jockeys). A slow screen gets a lighter version by itself, and one that can't manage 3D gets the flat drawing in `draw.ts`.
+- `horse.glb` is made from a public-domain (CC0) model. Its source is in `horse-model.txt`.
+- The bank of horse names is `client/src/race/names.ts`. Eight are drawn for each race, never the ones just used. Add or remove any you like.
+- The host sets the prize for each race. A plain number is shown in pounds.
+- Colours and silks are in `client/src/race/horses.ts`.
+- A phone that scans the code during a race sees who has which horse, never the result.
+- `three` is the one package these two games added. It draws the 3D pictures, and only a screen showing one of them downloads it.
 
 ### Plans
 

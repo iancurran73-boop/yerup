@@ -2,6 +2,8 @@
 import { Router } from 'express';
 import { q, one } from './db';
 import { rudeTitle, earlyBird, listPlay, nowPlaying, APP_URL, pushKey, PROD, WHY, Problem, wrap, limit, devLinks, clean, isEmail, rude, ordinal, sha, standing, openNight, listFor, capacity, liveCount, accept, changed, listen, inTurn, startSession, endSession, whoIs, sendSignInLink, adminEmails, freeSlug, billingOn } from './core';
+import { raceForScreen } from './race';
+import { boxesForScreen } from './boxes';
 
 export const pub = Router();
 
@@ -33,11 +35,12 @@ pub.get('/api/p/:slug/screen', wrap(async (req, res) => {
   const { a, night, st } = await find(req.params.slug);
   const queue = night && st.ok ? await listFor(night.id) : [];
   const disco = !!night && st.ok && night.mode === 'disco', on = disco ? await nowPlaying(night.id) : null, coming = disco ? await listPlay(night.id) : [];
+  const games = a.gameshow && a.pro && st.ok;
   // tonight's code shows only on a screen opened from the host's own sign-in, so it cannot be read from outside the room
   const mine = a.room_check ? (await whoIs(req).catch(() => null))?.accountId === a.id : false;
   res.json({
     draw: a.draw_on && night && st.ok ? { prize: a.draw_prize, per: a.draw_per, when: a.draw_when, show: a.draw_show, winner: night.draw && Date.now() - Number(night.draw.at) < 3 * 60000 ? night.draw.who : '' } : null,
-    gameshow: a.gameshow && a.pro && st.ok, game: a.game,
+    gameshow: games, game: a.game, race: games && a.game === 'race' ? raceForScreen(a) : null, boxes: games && a.game === 'boxes' ? boxesForScreen(a) : null,
     mode: night?.mode || 'karaoke', playing: on ? { title: on.title, artist: on.artist, who: on.who } : null,
     coming: coming.slice(0, 6).map((r) => ({ title: r.title, artist: r.artist, who: r.who })), comingMore: Math.max(0, coming.length - 6),
     slug: a.slug, name: a.name, host: a.host || a.name, colour: a.colour, branded: a.branded, theme: a.branded ? a.theme : {}, url: `${APP_URL}/${a.slug}`,

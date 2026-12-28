@@ -1,5 +1,5 @@
 // The pub's TV screen, at yerup.co.uk/name/screen. Shows who is singing, who is next, and the code to scan.
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { get, live } from '../api';
 import { qrSvg } from '../lib/qr';
@@ -8,6 +8,8 @@ import { Mascot, character, pair } from '../lib/mascots';
 import { QuizScreen } from '../game/Quiz';
 import { ShowScreen } from '../game/Shows';
 
+const RaceShow = lazy(() => import('../race/RaceShow'));   // only fetched when there is a race
+const BoxShow = lazy(() => import('../boxes/BoxShow'));
 const lum = (hex: string) => { const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4))); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
 
 export default function Screen() {
@@ -24,8 +26,17 @@ export default function Screen() {
     want(); document.addEventListener('visibilitychange', want);
     return () => { document.removeEventListener('visibilitychange', want); lock?.release?.(); };
   }, []);
+  // Browsers only allow sound after a tap, so a game with sound offers a button until someone has pressed it. One tap covers both games.
+  const game = d?.boxes ? 'boxes' : d?.race ? 'race' : '', [sound, setSound] = useState<any>({}), made = useRef<any>({});
+  const soundOn = async () => { try { const s = made.current[game] || (made.current[game] = game === 'boxes' ? new (await import('../boxes/sound')).BoxSound() : new (await import('../race/sound')).RaceSound()); s.wake(); setSound((was: any) => ({ ...was, [game]: s })); } catch { /* no sound on this screen */ } };
+  useEffect(() => { if (game && !sound[game] && Object.keys(made.current).length) soundOn(); }, [game]);
+  useEffect(() => () => { for (const s of Object.values(made.current) as any[]) s.close(); }, []);
   if (missing) return <div className="tv"><div className="tv-wait"><h1>Nothing at this address.</h1></div></div>;
   if (!d) return <div className="tv" aria-busy="true" />;
+  if (game) {
+    const corner = !sound[game] && <button className="rc-sound" onClick={soundOn}>Sound on</button>, look = { accent: d.colour, sign: d.name, corner };
+    return <div className="rc-box" style={{ position: 'fixed', inset: 0 }}><Suspense fallback={null}>{game === 'boxes' ? <BoxShow state={d.boxes} sound={sound.boxes} {...look} /> : <RaceShow state={d.race} sound={sound.race} {...look} />}</Suspense></div>;
+  }
   if (d.gameshow) return d.game && d.game !== 'quiz' ? <ShowScreen slug={slug} d={d} /> : <QuizScreen slug={slug} d={d} />;
   const accent = d.branded && d.theme?.panel ? d.theme.panel : d.colour, ground = d.branded && d.theme?.ground ? d.theme.ground : '#15130F';
   const ink = lum(ground) > 0.179 ? '#000000' : '#FFFDF6', onAccent = lum(accent) > 0.179 ? '#000000' : '#ffffff';

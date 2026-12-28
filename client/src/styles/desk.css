@@ -300,3 +300,27 @@ h1,h2,h3{text-wrap:balance}
 @media(max-width:560px){.cast{grid-template-columns:repeat(2,minmax(0,1fr))}.cast>.none{grid-column:1/-1}.cast>.none .castpic{display:none}}
 .set>.row[role="group"]{flex:none;flex-wrap:nowrap}
 @media(max-width:560px){.set:has(>.row[role="group"]){flex-wrap:wrap}.set>.row[role="group"]{flex-wrap:wrap}}
+
+/* horse race */
+.runners{display:grid;gap:8px}
+.runners label{display:grid;grid-template-columns:32px minmax(0,158px) minmax(0,1fr);gap:10px;align-items:center;font-weight:700}
+.rdot{width:32px;height:32px;border-radius:50%;display:inline-grid;place-items:center;font-style:normal;font-weight:800;box-shadow:inset 0 0 0 1px rgba(21,19,15,.18);flex:none}
+.chip .rdot{width:20px;height:20px;font-size:12px}
+
+/* The Last Box */
+.boxprizes{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.boxprizes li{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;gap:6px;align-items:center}
+.boxprizes li>span{font-weight:700;font-size:14px;color:var(--mut,#5d584e);font-variant-numeric:tabular-nums}
+.boxprizes .btn{min-width:44px;padding-left:0;padding-right:0}
+.boxpad{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px}
+.boxpad button{display:grid;place-items:center;min-height:56px;border-radius:12px;background:#C9A06A;color:#15130F;font-size:20px;font-weight:800;border:2px solid transparent;font-variant-numeric:tabular-nums}
+.boxpad button[aria-pressed=true]{background:#15130F;color:#FFFDF6}
+.boxpad button:disabled{opacity:.55}
+.boxpad button.open{background:none;border:2px dashed rgba(21,19,15,.25);opacity:1;color:#6b655a;font-weight:600}
+.boxpad button.own{background:#FFD23F;border-color:#15130F;opacity:1}
+.boxleft{list-style:none;margin:0;padding:0;columns:2;column-gap:18px}
+.boxleft li{break-inside:avoid;padding:4px 0;display:flex;gap:8px;line-height:1.3}.boxleft li b{min-width:1.6em;text-align:right}
+.boxleft .gone{text-decoration:line-through;color:#6b655a}
+.boxleft .on{font-weight:800}
+.boxtick{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:600}.boxtick input{width:22px;height:22px;flex:none}
+.boxtwo{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}

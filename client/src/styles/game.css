@@ -278,3 +278,11 @@
 .gs-plan ul{font-size:15px}
 .gs-foot{display:flex!important;flex-wrap:wrap;justify-content:space-between;gap:12px;padding:24px clamp(16px,4vw,48px)!important;border-top:1px solid var(--line)}
 @media (max-width:760px){.gs-games article,.gs-games article.flip{grid-template-columns:1fr}.gs-games article.flip>div{order:0}.gs-nav nav a:not(.gs-cta):not([href="/login"]){display:none}}
+
+/* The Last Box and the horse race have desks of their own under the mode switch */
+.gm-desk+.banner{margin:18px 0 0}.gm-own{margin-top:26px}
+/* the horse race on a phone: who has which number */
+.gm-horses{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.gm-horses li{display:grid;grid-template-columns:36px minmax(0,1.2fr) minmax(0,1fr);gap:12px;align-items:center;font-size:17px}
+.gm-horses i{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.gm-horses span{color:var(--dim);text-align:right;overflow-wrap:anywhere}

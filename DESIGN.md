@@ -6,7 +6,7 @@ screen reads this first and keeps to it. Where the code and this file disagree, 
 ## What Yer Up is, in one line
 
 The night's host, on the customer's phone and the pub's TV: karaoke lists and song requests, and with Pro a quiz,
-bingo, music bingo, a prize wheel, a numbers draw and higher or lower.
+bingo, music bingo, a prize wheel, a numbers draw, higher or lower, The Last Box and a horse race.
 
 ## Who uses each surface, and where
 

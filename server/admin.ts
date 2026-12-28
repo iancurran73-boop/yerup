@@ -32,7 +32,7 @@ admin.get('/api/admin/accounts', wrap(async (req, res) => {
       (select venue from nights n where n.account_id = a.id and n.ended_at is null order by id desc limit 1) as tonight,
       (select string_agg(u.email, ', ') from users u where u.account_id = a.id) as emails
     from accounts a order by a.id desc`);
-  const accounts = rows.map((row) => { const { stripe_customer, stripe_subscription, ...a } = row; return { ...a, hasCard: !!stripe_subscription, standing: standing(row) }; });
+  const accounts = rows.map((row) => { const { stripe_customer, stripe_subscription, race: _race, boxes: _boxes, ...a } = row; return { ...a, hasCard: !!stripe_subscription, standing: standing(row) }; });
   const paying = accounts.filter((a) => a.status === 'active' || a.status === 'pastdue');
   res.json({ accounts, fonts: FONTS, price: PRICE, billingOn: billingOn(), yearly: Math.round(paying.reduce((n, a) => n + (a.billing_interval === 'yearly' ? PRICE.yearly : PRICE.monthly * 12), 0)) });
 }));

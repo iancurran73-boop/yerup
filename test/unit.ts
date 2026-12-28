@@ -3,6 +3,11 @@ process.env.PGLITE_DIR = 'memory';
 import { initDb, q, one } from '../server/db';
 import { sha, whoIs, fairIndex, turns, standing, nudge, setPusher, accept, openNight, songKey, saveSongCounts, topSongs, topArtists, trends, backfillSongCounts, venuesCounted, capacity, ukTime, showTimes, clock, isEmail, clean } from '../server/core';
 import { handleEvent, rewardReferrer } from '../server/billing';
+import { cues, lids, lengthOf } from '../client/src/boxes/show';
+import { LINES } from '../client/src/boxes/lines';
+import { IDEAS, ideas } from '../client/src/boxes/rules';
+import { makeRace } from '../client/src/race/model';
+import { HORSES } from '../client/src/race/horses';
 let pass = 0, fail = 0;
 const ok = (c: any, m: string) => { if (c) pass++; else { fail++; console.log('  FAIL:', m); } };
 (async () => {
@@ -123,5 +128,24 @@ const ok = (c: any, m: string) => { if (c) pass++; else { fail++; console.log(' 
   process.env.ADMIN_EMAILS = 'Boss@example.com'; let who: any = await whoIs(bossReq); ok(who.admin && who.acting && who.accountId === a.id, 'an address on the admin list is an admin');
   process.env.ADMIN_EMAILS = 'other@example.com'; who = await whoIs(bossReq); ok(!who.admin && !who.acting && who.accountId === null, 'taken off the list: no longer an admin, nor inside an account they had opened');
   if (listed === undefined) delete process.env.ADMIN_EMAILS; else process.env.ADMIN_EMAILS = listed;
+  // the horse race: the picture must always end the way the server drew it
+  let right = true, same = true, inShot = true, tidy = true, called = true, numbers = true; const said = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+  for (let i = 0; i < 60; i++) {
+    const order = [0, 1, 2, 3, 4, 5, 6, 7]; for (let k = 7; k > 0; k--) { const j = (i * 31 + k * 17) % (k + 1); [order[k], order[j]] = [order[j], order[k]]; }
+    const spec = { seed: i * 7919, order, ms: 45000 }, race = makeRace(spec), end = race.toRace(45000);
+    if (race.places(end).join() !== order.join() || Math.abs(race.at(order[0], end) - race.distance) > 0.02) right = false;
+    if (makeRace(spec).at(3, 20) !== race.at(3, 20)) same = false;
+    race.calls.forEach((c, j) => { const next = race.calls[j + 1]; if (next && next.at - c.at - c.long < 0) tidy = false; if (c.text.includes('{n}') || HORSES.some((h) => c.text.includes(h.name))) numbers = false; });
+    if (!race.calls.some((c) => c.at > 45000 && c.at < 46000 && c.text === `Number ${said[order[0]]} wins it!`)) called = false;
+    for (let t = 0; t <= 45000; t += 500) { const r = race.toRace(t), cam = race.camera(r); if (order.some((h) => Math.abs(race.at(h, r) - cam) > 3.2)) inShot = false; }
+  }
+  ok(right, 'every race finishes in the order that was drawn, on time'); ok(same, 'two screens show the same race'); ok(inShot, 'the whole field stays in shot'); ok(tidy, 'the commentator never talks over himself'); ok(numbers, 'the commentator uses numbers, not names'); ok(called, 'the commentator calls the right winner');
+  // the box game: the words, the lid and the lists must agree, whatever happens
+  let spoken = true, apart = true, shows = true; const say = (s: any, n: number) => { const c = cues(s).filter((x) => x.say); if (c.some((x) => !LINES[x.say!])) spoken = false; c.forEach((x, i) => { if (c[i + 1] && c[i + 1].at < x.at + lengthOf(x.say!)) apart = false; }); for (const l of lids(s)) if (l.prize !== (l.box * 5 + 1) % n) shows = false; };
+  for (const n of [6, 7, 12, 19, 22]) { const m = n % 5 ? n : n + 1, base = { title: '', caller: '', player: '', prizes: Array(m).fill('x'), mine: 0, opened: [], toGo: 3, offer: '', refused: [], swapped: false, swap: true, won: '', by: '', bare: false, inside: Array.from({ length: m }, (_, b) => (b * 5 + 1) % m), stage: 'open' };
+    for (let b = 0; b < m; b++) for (let k = 1; k <= 10; k++) { const act = (kind: string) => ({ kind, at: 1, box: b, elapsed: 0 }), shut = Array.from({ length: m }, (_, i) => i).filter((i) => i !== b && i !== (b + 1) % m).map((box) => ({ box, prize: (box * 5 + 1) % m }));
+      say({ ...base, mine: b, act: act('mine'), toGo: k }, m); say({ ...base, mine: (b + 1) % m, opened: [{ box: b, prize: (b * 5 + 1) % m }], act: act('open'), toGo: k }, m); for (const kind of ['start', 'offer', 'no', 'skip', 'taken']) say({ ...base, act: act(kind), toGo: k }, m); say({ ...base, act: act('no'), stage: 'final' }, m); for (const kind of ['last', 'reveal']) say({ ...base, mine: b, opened: shut, stage: 'over', act: act(kind) }, m); } }
+  ok(spoken, 'every line the box game can ask for has been recorded'); ok(apart, 'the box game never talks over itself'); ok(shows, 'a lid only ever shows what is in that box');
+  ok(new Set(ideas(22)).size === 22 && new Set(ideas(6)).size === 6 && ideas(6)[0] === ideas(22)[0] && ideas(6)[5] === ideas(22)[21] && IDEAS.every((p) => p.length <= 40), 'the ready-made prizes run from worst to best with no repeats');
   console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

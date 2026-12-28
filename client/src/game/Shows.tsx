@@ -3,9 +3,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { get, post, live, store } from '../api';
 import { QuizDesk } from './Quiz';
 import { Mascot } from '../lib/mascots';
+import RaceDesk from './RaceDesk';
+import BoxDesk from './BoxDesk';
+import { HORSES } from '../race/horses';
 import '../styles/game.css';
 
-const NAMES: Record<string, string> = { quiz: 'Quiz', bingo: 'Bingo', wheel: 'Wheel', draw: 'Numbers draw', cards: 'Higher or lower', tunes: 'Music bingo' };
+const NAMES: Record<string, string> = { quiz: 'Quiz', bingo: 'Bingo', wheel: 'Wheel', draw: 'Numbers draw', cards: 'Higher or lower', tunes: 'Music bingo', boxes: 'The Last Box', race: 'Horse race' };
 const PLAYING = ['', 'One line', 'Two lines', 'Full house'];
 const CALLS: Record<number, string> = { 1: "Kelly's eye", 2: 'One little duck', 3: 'Cup of tea', 4: 'Knock at the door', 5: 'Man alive', 7: 'Lucky seven', 8: 'Garden gate', 9: "Doctor's orders", 11: 'Legs eleven', 13: 'Unlucky for some', 16: 'Sweet sixteen', 21: 'Key of the door', 22: 'Two little ducks', 33: 'All the threes', 44: 'All the fours', 45: 'Halfway there', 50: 'Half a century', 55: 'All the fives', 66: 'Clickety click', 77: 'All the sevens', 88: 'All the eights', 90: 'Top of the shop' };
 const WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
@@ -25,10 +28,10 @@ export function Gameshow(ctx: any) {
   if (!g) return <section className="panel" aria-busy="true" />;
   if (!g.pro) return <QuizDesk {...ctx} />;
   const act = async (path: string, body?: any, done?: string) => { let out: any; await run(async () => { out = await post(path, body); await refresh(); }, done); return out; };
-  const game = s?.game || 'quiz';
+  const game = s?.game || 'quiz', desk = game === 'boxes' || game === 'race';
   return (<>
     <section className="panel gm-desk">
-      <div className="head"><div><h2>Gameshow mode</h2><p>{g.gameshow ? `Your QR code and TV screen show the ${NAMES[game].toLowerCase()}. Song requests are paused.` : 'Your QR code opens song requests, as usual. Switch to gameshow mode when the games start.'}</p></div>
+      <div className="head"><div><h2>Gameshow mode</h2><p>{g.gameshow ? `Your QR code and TV screen show ${game === 'boxes' ? NAMES.boxes : `the ${NAMES[game].toLowerCase()}`}. Song requests are paused.` : 'Your QR code opens song requests, as usual. Switch to gameshow mode when the games start.'}</p></div>
         <div className="seg" role="group" aria-label="What your QR code opens">
           <button aria-pressed={!g.gameshow} onClick={() => act('/api/portal/game/mode', { gameshow: false }, 'Back to presenter mode.')}>Presenter mode</button>
           <button aria-pressed={g.gameshow} onClick={() => act('/api/portal/game/mode', { gameshow: true }, 'Gameshow mode is on.')}>Gameshow mode</button>
@@ -43,6 +46,8 @@ export function Gameshow(ctx: any) {
     {game === 'tunes' && <TunesDesk show={s.show?.kind === 'tunes' ? s.show : null} act={act} host={s.tunes} songs={s.songs} />}
     {game === 'draw' && <DrawDesk show={s.show?.kind === 'draw' ? s.show : null} act={act} log={s.log} />}
     {game === 'cards' && <CardsDesk show={s.show?.kind === 'cards' ? s.show : null} act={act} log={s.log} cardLogo={s.cardLogo} mascot={s.mascot} />}
+    {desk && !g.gameshow && <div className="banner plain" role="status"><span>Your TV is still on song requests, so the room won’t see this game yet.</span><button className="btn k s" onClick={() => act('/api/portal/game/mode', { gameshow: true }, 'Gameshow mode is on.')}>Turn on gameshow mode</button></div>}
+    {desk && <div className="gm-own">{game === 'boxes' ? <BoxDesk {...ctx} /> : <RaceDesk {...ctx} />}</div>}
   </>);
 }
 
@@ -277,7 +282,10 @@ export function ShowPhone({ slug, page }: { slug: string; page: any }) {
     <div className="gm gm-phone" style={{ ['--acc' as any]: page.colour }}>
       <header><b>{page.name}</b><span>{s?.title || NAMES[kind]}</span></header>
       <main aria-live="polite">
-        {(!s || s.kind !== kind) && <div className="gm-card"><h1>{NAMES[kind]} coming up</h1><p>Keep this page open. It follows the game by itself.</p></div>}
+        {(!s || s.kind !== kind) && kind !== 'boxes' && !(kind === 'race' && g?.runners) && <div className="gm-card"><h1>{NAMES[kind]} coming up</h1><p>Keep this page open. It follows the game by itself.</p></div>}
+        {kind === 'boxes' && <div className="gm-card"><h1>{NAMES.boxes}</h1><p>One player, one box to keep, and a prize in every one. Watch the big screen, and shout out what they should do.</p></div>}
+        {kind === 'race' && g?.runners && <div className="gm-card"><h1>{g.runners.off ? 'Watch the TV' : 'Pick your horse'}</h1><p>{g.runners.off ? 'The names are locked, and the result shows on the big screen.' : 'Tell the host which number you want.'}{g.runners.prize ? ` The winner gets ${g.runners.prize}.` : ''}</p>
+          <ol className="gm-horses">{HORSES.map((h, k) => <li key={k}><i style={{ background: h.colour, color: h.on }}>{k + 1}</i><b>{g.runners.names[k] || h.name}</b><span>{g.runners.backers[k] || (g.runners.off ? '' : 'Still free')}</span></li>)}</ol></div>}
         {s?.kind === 'bingo' && kind === 'bingo' && <div className="gm-card"><h1>{s.called.length ? `Last number: ${s.called[s.called.length - 1]}` : 'Eyes down'}</h1><p>Playing for {PLAYING[s.playing].toLowerCase()}. {s.called.length} of 90 called. Mark your paper ticket and shout when you win.</p><div className="gm-called">{s.called.slice().reverse().map((n: number) => <Ball key={n} n={n} />)}</div></div>}
         {s?.kind === 'wheel' && kind === 'wheel' && <div className="gm-card"><h1>{s.last != null ? s.items[s.last] : 'Ready to spin'}</h1><p>{s.last != null ? 'That is where the last spin landed. Watch the big screen for the next one.' : 'Watch the big screen.'}</p></div>}
         {s?.kind === 'draw' && kind === 'draw' && <div className="gm-card"><h1>{s.done ? 'The numbers are out' : `${s.count} from ${s.pool}`}</h1><div className="gm-called">{s.shown.map((n: number) => <Ball key={n} n={n} />)}</div><p>{s.done ? 'Check them against yours.' : 'The balls appear here as they are drawn.'}</p></div>}

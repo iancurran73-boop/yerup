@@ -14,7 +14,7 @@ portal.get('/api/portal/me', wrap(async (req: any, res) => {
   const songs = await one('select count(*)::int as n, count(*) filter (where enabled)::int as live from songs where account_id = $1', [a.id]);
   const lastImport = await one('select source, format, files, kept, created_at from imports where account_id = $1 order by id desc limit 1', [a.id]);
   const gigs = await q('select * from gigs where account_id = $1 order by id', [a.id]);
-  const { stripe_customer, stripe_subscription, ...safe } = a;
+  const { stripe_customer, stripe_subscription, race: _race, boxes: _boxes, ...safe } = a;   // the games hold what has been drawn, so they have their own routes
   const orders = await q('select id, item, qty, amount, created_at, sent_at from orders where account_id = $1 order by id desc limit 10', [a.id]);
   const refs = await one('select count(*)::int as n, count(referral_rewarded_at)::int as paid from accounts where referred_by = $1', [a.id]);
   res.json({ user: { email: req.user.email, admin: req.user.admin, acting: req.user.acting, owner: req.user.owner }, account: safe, standing: standing(a), billingOn: billingOn(), hasCard: !!stripe_subscription, price: PRICE, mats: matsOn() ? MATS : null, orders, referral: { link: `${APP_URL}/signup?ref=${a.slug}`, signedUp: refs.n, rewarded: refs.paid, freeMonths: a.free_months }, userId: req.user.id, night, songs, lastImport, gigs, url: `${APP_URL}/${a.slug}` });
