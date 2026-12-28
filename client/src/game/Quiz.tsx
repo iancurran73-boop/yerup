@@ -42,7 +42,7 @@ export function QuizDesk({ a, run, bare }: any) {
   if (!g.pro) return (
     <section className="panel"><h2>Gameshow mode</h2>
       <p>Gameshow mode comes with Yer Up Pro at £14.99 a month. Your QR code opens a quiz instead of song requests: teams answer on their phones, the scores keep themselves, and the questions go up on your TV one at a time.</p>
-      <p>Pro also brings bingo with animated balls and printed tickets, a prize wheel, a numbers draw, a horse race and The Last Box, all on the same screen.</p>
+      <p>Pro also brings bingo with animated balls and printed tickets, a prize wheel, a numbers draw, a horse race with commentary and The Last Box, all on the same screen.</p>
       <p className="mut">To switch to Pro, email hello@yerup.co.uk.</p>
     </section>
   );

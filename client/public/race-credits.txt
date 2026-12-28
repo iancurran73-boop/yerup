@@ -15,7 +15,8 @@ Leaves and long grass: LeafSet022, LeafSet024, Foliage001 and Foliage006 from am
 
 SOUND
 
-commentator.mp3   Computer-generated speech, made for Yer Up with Kokoro-82M (Apache 2.0), voice bm_george.
+commentator.mp3   Computer-generated speech, made for Yer Up with Pocket TTS by Kyutai (CC BY 4.0, https://huggingface.co/kyutai/pocket-tts). The voice is modelled on a northern English volunteer in "Crowdsourced high-quality UK and Ireland English Dialect speech data set" by Google (CC BY-SA 4.0, https://www.openslr.org/83/). Changes: new sentences made, sped up and levelled.
+   https://creativecommons.org/licenses/by/4.0/ and https://creativecommons.org/licenses/by-sa/4.0/
 pack.mp3, near.mp3   Built from single footfalls in "Horse trotting" by EZduzziteh, CC0. https://opengameart.org/content/horse-trotting
 calm.mp3   "Norwegian football match/soccer game ambience" by habbis92, CC0, https://freesound.org/s/206003/ and "noise#01" by huubjeroen, CC0, https://freesound.org/s/39733/
 lively.mp3   "stadium" by cognito perceptu, CC0. https://freesound.org/s/31150/

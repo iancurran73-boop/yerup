@@ -1,6 +1,5 @@
 // The sound of the box game: the host's voice, a real crowd, and a bell, a latch and a heartbeat made in the browser. Where the recordings came from is in client/public/boxes-credits.txt.
 import { LINES } from './lines';
-import { SPOKEN } from '../game/voice';
 import { cues, tension, type BoxState } from './show';
 import hostUrl from './audio/host.mp3?url';
 import murmurUrl from './audio/murmur.mp3?url';
@@ -17,7 +16,7 @@ const ready: Partial<Record<Name, AudioBuffer>> = {}, asked = new Set<Name>();
 /* Fetches and unpacks the recordings. Needs no tap. A file that fails is asked for again next time. */
 export function loadSounds() {
   const Off = window.OfflineAudioContext || (window as any).webkitOfflineAudioContext; if (!Off) return;
-  for (const name of Object.keys(FILES) as Name[]) if (!asked.has(name) && (SPOKEN || name !== 'host')) { asked.add(name); (async () => { const [url, rate] = FILES[name]; ready[name] = await new Off(1, 1, rate).decodeAudioData(await bytes(url)); })().catch((e) => { asked.delete(name); console.info('Box game sound not loaded:', name, e); }); }
+  for (const name of Object.keys(FILES) as Name[]) if (!asked.has(name)) { asked.add(name); (async () => { const [url, rate] = FILES[name]; ready[name] = await new Off(1, 1, rate).decodeAudioData(await bytes(url)); })().catch((e) => { asked.delete(name); console.info('Box game sound not loaded:', name, e); }); }
 }
 
 export class BoxSound {

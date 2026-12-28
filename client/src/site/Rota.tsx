@@ -118,7 +118,7 @@ const GAMES: [string, string, string][] = [
   ["The wheel", "Spin it for forfeits, treats or a winner.", "wheel"],
   ["Numbers draw", "Your own draw: so many numbers from so many.", "draw"],
   ["Higher or lower", "A row of cards, with your logo on the backs if you like.", "cards"],
-  ["Horse race", "Eight horses, 45 seconds and a roaring crowd. Any of them can win.", "race"],
+  ["Horse race", "Eight horses, 45 seconds and a commentator. Any of them can win.", "race"],
   ["The Last Box", "Your prizes in the boxes. Take the offer, or open the last one?", "boxes"],
 ];
 const INCLUDED: [string, string[]][] = [
@@ -1172,7 +1172,7 @@ export default function Rota({
   const go = (id: string) => rootRef.current?.querySelector(`#yu-${id}`)?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
   const plans = [
     { name: "Yer Up", text: "", go: "", m: 4.99, y: 49, unit: "a month", unitY: "a year", hot: true, line: "The early bird price, for presenters and pubs alike. Sign up now and it stays your price for as long as you keep your subscription. It will go up for new sign-ups later.", pts: ["Everything in the list above", "First month free", "Your price is kept for as long as you stay", "Cancel any time from your account", "Singers never pay and never sign up"] },
-    { name: "Yer Up Pro", m: 14.99, y: 14.99, text: "£14.99", go: "See what is in Pro", unit: "a month", unitY: "a month", hot: false, line: "Gameshow mode, for the nights that are not karaoke. One tap turns your code and your TV from song requests into a game.", pts: ["Everything in Yer Up", "A quiz with over 3,000 checked questions", "Bingo, music bingo, the wheel, a numbers draw and higher or lower", "A 3D horse race, and The Last Box", "Up to three venues for £24.99 a month"] },
+    { name: "Yer Up Pro", m: 14.99, y: 14.99, text: "£14.99", go: "See what is in Pro", unit: "a month", unitY: "a month", hot: false, line: "Gameshow mode, for the nights that are not karaoke. One tap turns your code and your TV from song requests into a game.", pts: ["Everything in Yer Up", "A quiz with over 3,000 checked questions", "Bingo, music bingo, the wheel, a numbers draw and higher or lower", "A 3D horse race with commentary, and The Last Box", "Up to three venues for £24.99 a month"] },
     { name: "Pub, your own look", text: "", go: "", m: 100, y: 100, unit: "once, on top", unitY: "once, on top", hot: false, line: "The singer page designed for your pub alone: your logo, colours, typeface and style of sign.", pts: ["A look made for you and nobody else", "One payment, no extra monthly cost", "Your posters and pub screen match"] },
   ];
 

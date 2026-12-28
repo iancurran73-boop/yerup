@@ -9,7 +9,8 @@ The boxes, the bar, the bottles and the bell were modelled for Yer Up.
 
 SOUND
 
-host.mp3   Computer-generated speech, made for Yer Up with Kokoro-82M (Apache 2.0), voice bm_george.
+host.mp3   Computer-generated speech, made for Yer Up with Pocket TTS by Kyutai (CC BY 4.0, https://huggingface.co/kyutai/pocket-tts). The voice is modelled on a northern English volunteer in "Crowdsourced high-quality UK and Ireland English Dialect speech data set" by Google (CC BY-SA 4.0, https://www.openslr.org/83/). Changes: new sentences made, sped up and levelled.
+   https://creativecommons.org/licenses/by/4.0/ and https://creativecommons.org/licenses/by-sa/4.0/
 murmur.mp3   "Norwegian football match/soccer game ambience" by habbis92, CC0, https://freesound.org/s/206003/ and "noise#01" by huubjeroen, CC0, https://freesound.org/s/39733/
 applause.mp3   "crowd cheering and clapping" by NobodyYouKnowOf, CC0. https://freesound.org/s/410868/
 gasp.mp3   "CRWDReac_Crowd Gasping In Surprise, Voiced 02" by ShangusBurger, CC0. https://freesound.org/s/764320/
