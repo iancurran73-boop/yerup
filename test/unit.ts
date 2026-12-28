@@ -8,6 +8,8 @@ import { LINES } from '../client/src/boxes/lines';
 import { IDEAS, ideas } from '../client/src/boxes/rules';
 import { makeRace } from '../client/src/race/model';
 import { HORSES } from '../client/src/race/horses';
+import { closeLoop } from '../client/src/race/horse3d';
+import { AnimationClip, QuaternionKeyframeTrack } from 'three';
 let pass = 0, fail = 0;
 const ok = (c: any, m: string) => { if (c) pass++; else { fail++; console.log('  FAIL:', m); } };
 (async () => {
@@ -140,6 +142,10 @@ const ok = (c: any, m: string) => { if (c) pass++; else { fail++; console.log(' 
     for (let t = 0; t <= 45000; t += 500) { const r = race.toRace(t), cam = race.camera(r); if (order.some((h) => Math.abs(race.at(h, r) - cam) > 3.2)) inShot = false; }
   }
   ok(right, 'every race finishes in the order that was drawn, on time'); ok(same, 'two screens show the same race'); ok(inShot, 'the whole field stays in shot'); ok(tidy, 'the commentator never talks over himself'); ok(numbers, 'the commentator uses numbers, not names'); ok(called, 'the commentator calls the right winner');
+  // the gallop: the last drawing must lead back into the first, or every leg jumps once a stride
+  const lean = (i: number) => { const a = 0.6 * Math.sin((2 * Math.PI * i) / 24); return [Math.sin(a / 2), 0, 0, Math.cos(a / 2)]; }, open = new AnimationClip('Gallop', 23 / 24, [new QuaternionKeyframeTrack('leg.quaternion', Array.from({ length: 24 }, (_, i) => i / 24), Array.from({ length: 24 }, (_, i) => lean(i)).flat())]);
+  const leg = closeLoop(open).tracks[0], legAt = (i: number) => leg.values[i * 4], steps = Array.from({ length: leg.times.length - 1 }, (_, i) => Math.abs(legAt(i + 1) - legAt(i)));
+  ok(Math.abs(legAt(0) - legAt(leg.times.length - 1)) < 1e-5 && Math.max(...steps) < 0.03 && Math.abs(legAt(18) - lean(6)[0]) < 0.01, 'the gallop joins up and keeps its shape');
   // the box game: the words, the lid and the lists must agree, whatever happens
   let spoken = true, apart = true, shows = true; const say = (s: any, n: number) => { const c = cues(s).filter((x) => x.say); if (c.some((x) => !LINES[x.say!])) spoken = false; c.forEach((x, i) => { if (c[i + 1] && c[i + 1].at < x.at + lengthOf(x.say!)) apart = false; }); for (const l of lids(s)) if (l.prize !== (l.box * 5 + 1) % n) shows = false; };
   for (const n of [6, 7, 12, 19, 22]) { const m = n % 5 ? n : n + 1, base = { title: '', caller: '', player: '', prizes: Array(m).fill('x'), mine: 0, opened: [], toGo: 3, offer: '', refused: [], swapped: false, swap: true, won: '', by: '', bare: false, inside: Array.from({ length: m }, (_, b) => (b * 5 + 1) % m), stage: 'open' };

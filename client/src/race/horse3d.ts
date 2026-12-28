@@ -6,14 +6,33 @@ import { HORSES, type Horse } from './horses';
 import { clamp } from './model';
 
 export const SIZE = 0.45, NOSE = 3.44 * SIZE, LENGTH = 2.4;   // metres to one unit here, back to front, and one horse length
-const STRIDE = 6.1, OWN = 0.231, SHIFT = -0.23;              // metres to one full stride; the horse model's own units turned into these
+const STRIDE = 5.4, OWN = 0.231, SHIFT = -0.23;              // metres to one full stride, near what the hoofs cover, so they don't skate; the horse model's own units turned into these
 const v3 = (x: number, y: number, z: number) => new T.Vector3(x, y, z), hash = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 const SPINE = 'BN_Spine_02_04_04', NECK = 'BN_Neck_01_07_07', HEAD = 'BN_Head_00_016_015', TAIL = ['BN_Tail_00_061_067', 'BN_Tail_01_062_068', 'BN_Tail_02_063_069', 'BN_Tail_03_064_070', 'BN_Tail_04_065_071'];
 
 export type Model = { scene: T.Object3D; clips: T.AnimationClip[]; rest: Float32Array; up: Float32Array; tail: T.Quaternion[]; rug: T.BufferGeometry; girth: T.BufferGeometry; pics: Record<'coat' | 'bumps' | 'hair' | 'tack', T.Texture> };
+/* The gallop comes as 24 drawings, 24 to the second, with no 25th to lead back to the first. Played as it is, every leg jumps once a stride.
+   So each joint is sampled at the 24, the loop is closed over a full second, and the small jerks between drawings are smoothed: a stride is a
+   repeating movement, so it is rebuilt from its first few harmonics. */
+const FRAMES = 24, KEYS = 72, KEEP = [1, 1, 1, 1, 0.95, 0.8, 0.55, 0.25];
+export function closeLoop(clip: T.AnimationClip) {
+  const tracks = clip.tracks.map((t) => {
+    const n = t.getValueSize(), turn = n === 4, read = (t as any).createInterpolant(new Float32Array(n)) as T.Interpolant, raw: number[][] = [];
+    for (let i = 0; i < FRAMES; i++) { const v = Array.from(read.evaluate(i / FRAMES) as ArrayLike<number>), b = raw[i - 1]; raw.push(turn && b && v.reduce((s, x, j) => s + x * b[j], 0) < 0 ? v.map((x) => -x) : v); }
+    const wave = KEEP.map((_, h) => [Math.cos, Math.sin].map((f) => Array.from({ length: n }, (_, j) => raw.reduce((s, v, i) => s + v[j] * f((2 * Math.PI * h * i) / FRAMES), 0) * ((h ? 2 : 1) / FRAMES))));
+    const times: number[] = [], out: number[] = [];
+    for (let i = 0; i <= KEYS; i++) {
+      const a = (2 * Math.PI * i) / KEYS, v = Array.from({ length: n }, (_, j) => wave.reduce((s, [c, d], h) => s + KEEP[h] * (c[j] * Math.cos(h * a) + d[j] * Math.sin(h * a)), 0)), long = turn ? Math.hypot(...v) : 1;
+      times.push(i / KEYS); out.push(...v.map((x) => x / long));
+    }
+    return new (t.constructor as any)(t.name, times, out) as T.KeyframeTrack;
+  });
+  return new T.AnimationClip(clip.name, 1, tracks);
+}
 export async function loadModel(url: string, pictures: Record<'coat' | 'bumps' | 'hair' | 'tack', string>): Promise<Model> {
   const model = (async () => { let bytes: ArrayBuffer; if (url.startsWith('data:')) bytes = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0)).buffer; else { const r = await fetch(url); if (!r.ok) throw new Error('horse model missing'); bytes = await r.arrayBuffer(); } return new GLTFLoader().parseAsync(bytes, ''); })();
   const pics = {} as Model['pics'], loader = new T.TextureLoader(); const [g] = await Promise.all([model, ...(Object.keys(pictures) as (keyof typeof pictures)[]).map(async (k) => { const t = await loader.loadAsync(pictures[k]); t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (k === 'hair' || k === 'tack') t.colorSpace = T.SRGBColorSpace; pics[k] = t; })]);
+  g.animations = g.animations.map((c) => (c.name === 'Gallop' ? closeLoop(c) : c));
   // Everything is measured with the horse standing square: where its coat changes colour, and how the number cloth and girth lie on it.
   const mixer = new T.AnimationMixer(g.scene), stand = (name: string) => { mixer.stopAllAction(); mixer.clipAction(g.animations.find((c) => c.name === name)!).play(); mixer.setTime(0); g.scene.updateMatrixWorld(true); };
   stand('Gallop'); const tail = TAIL.map((n) => g.scene.getObjectByName(n)!.quaternion.clone()); stand('Idle');
@@ -88,13 +107,13 @@ let shapes: any; const kit = () => (shapes ||= { torso: limb(0.27, 0.37, 0.72), 
 export class Runner {
   root = new T.Group(); private horse: T.Object3D; private mixer: T.AnimationMixer; private run: T.AnimationAction; private idle: T.AnimationAction;
   private bones: Record<string, { o: T.Object3D; inv: T.Matrix4 }> = {}; private bits: Record<string, T.Mesh> = {}; private head = new T.Group(); tag: T.Sprite; private inv = new T.Matrix4(); private m = new T.Matrix4();
-  private bend: { o: T.Object3D; by: number }[] = []; private tail: { o: T.Object3D; q: T.Quaternion }[] = []; private q = new T.Quaternion(); private r = new T.Quaternion();
+  private bend: { o: T.Object3D; by: number }[] = []; private tail: { o: T.Object3D; q: T.Quaternion }[] = []; private touched: { o: T.Object3D; q: T.Quaternion }[] = []; private q = new T.Quaternion(); private r = new T.Quaternion();
   constructor(model: Model, public k: number) {
     const h = HORSES[k], P = model.pics; this.horse = clone(model.scene); this.horse.scale.setScalar(OWN); this.horse.position.z = SHIFT; this.root.add(this.horse); this.root.scale.setScalar(SIZE);
     this.mixer = new T.AnimationMixer(this.horse); const clip = (n: string) => { const a = this.mixer.clipAction(model.clips.find((c) => c.name === n)!); a.play(); return a; }; this.run = clip('Gallop'); this.idle = clip('Idle');
     this.run.setEffectiveWeight(0); this.mixer.setTime(0); this.root.updateMatrixWorld(true); const base = new T.Matrix4().copy(this.root.matrixWorld).invert(), get = (n: string) => this.horse.getObjectByName(n)!;
     for (const [n, b] of [['Torso2', SPINE], ['Neck2', NECK], ['Head', HEAD]]) this.bones[n] = { o: get(b), inv: new T.Matrix4().multiplyMatrices(base, get(b).matrixWorld).invert() };
-    this.bend = [['BN_Neck_00_06_06', 0.2], [NECK, 0.14], ['BN_Neck_02_011_011', 0.1], [HEAD, -0.3]].map(([n, by]) => ({ o: get(n as string), by: by as number })); this.tail = TAIL.map((n, i) => ({ o: get(n), q: model.tail[i] }));
+    this.bend = [['BN_Neck_00_06_06', 0.2], [NECK, 0.14], ['BN_Neck_02_011_011', 0.1], [HEAD, -0.3]].map(([n, by]) => ({ o: get(n as string), by: by as number })); this.tail = TAIL.map((n, i) => ({ o: get(n), q: model.tail[i] })); this.touched = [...this.bend, ...this.tail].map(({ o }) => ({ o, q: o.quaternion.clone() }));
     const coat = part(this.horse, 'Coat'), hair = part(this.horse, 'Hair'), eyes = part(this.horse, 'Eyes'), bridle = part(this.horse, 'Bridle'), bones = coat.skeleton.bones;
     coat.geometry = paint(model, coat.geometry, h, k); coat.material = new T.MeshPhysicalMaterial({ vertexColors: true, map: P.coat, color: new T.Color().setScalar(1.55), normalMap: P.bumps, normalScale: new T.Vector2(1.25, 1.25), roughness: 0.52, clearcoat: 0.16, clearcoatRoughness: 0.5, envMapIntensity: 0.85 });
     const mane = new T.Color(h.mane); hair.material = new T.MeshStandardMaterial({ map: P.hair, color: mane.multiplyScalar(1.35), alphaTest: 0.3, side: T.DoubleSide, roughness: 0.5, envMapIntensity: 0.7 }); eyes.material = new T.MeshStandardMaterial({ color: '#0B0705', roughness: 0.06 }); bridle.material = new T.MeshStandardMaterial({ map: P.tack, color: '#8d7a70', roughness: 0.5, side: T.DoubleSide });
@@ -117,7 +136,9 @@ export class Runner {
   private span(n: string, a: T.Vector3, b: T.Vector3) { const m = this.bits[n], d = b.clone().sub(a), l = d.length(); m.position.copy(a); m.quaternion.setFromUnitVectors(v3(0, 1, 0), d.divideScalar(l || 1)); m.scale.set(1, l, 1); }
   /* go: 0 standing to 1 galloping. dist: metres run, which sets the stride. drive: how hard the jockey pushes. joy: 1 for the winner's salute. */
   pose(dist: number, go: number, time: number, drive: number, joy = 0) {
-    const phase = dist / STRIDE + hash(this.k + 3); this.run.time = (((phase % 1) + 1) % 1) * this.run.getClip().duration; this.idle.time = (time * 0.8 + this.k * 0.7) % this.idle.getClip().duration; this.run.setEffectiveWeight(go); this.idle.setEffectiveWeight(1 - go); this.mixer.update(0);
+    const phase = dist / STRIDE + hash(this.k + 3); this.run.time = (((phase % 1) + 1) % 1) * this.run.getClip().duration; this.idle.time = (time * 0.8 + this.k * 0.7) % this.idle.getClip().duration; this.run.setEffectiveWeight(go); this.idle.setEffectiveWeight(1 - go);
+    // the mixer only writes a joint when its value has changed, so last frame's bends are taken off first or they would add up
+    for (const j of this.touched) j.o.quaternion.copy(j.q); this.mixer.update(0); for (const j of this.touched) j.q.copy(j.o.quaternion);
     // at full stretch the neck reaches out and nods with the stride, and the tail streams behind rather than whipping
     for (const t of this.tail) t.o.quaternion.slerp(t.q, 0.62 * go);
     const nod = go * (0.8 + 0.3 * Math.sin(phase * Math.PI * 2 + 2.2)); if (go > 0.01) { this.root.updateMatrixWorld(true); this.root.getWorldQuaternion(this.r); for (const b of this.bend) { b.o.parent!.getWorldQuaternion(this.q).premultiply(this.r.clone().invert()); const turn = new T.Quaternion().setFromAxisAngle(v3(1, 0, 0), b.by * nod); b.o.quaternion.premultiply(this.q.clone().invert().multiply(turn).multiply(this.q)); b.o.updateWorldMatrix(false, true); } }
