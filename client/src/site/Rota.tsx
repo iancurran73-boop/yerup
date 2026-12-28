@@ -118,6 +118,8 @@ const GAMES: [string, string, string][] = [
   ["The wheel", "Spin it for forfeits, treats or a winner.", "wheel"],
   ["Numbers draw", "Your own draw: so many numbers from so many.", "draw"],
   ["Higher or lower", "A row of cards, with your logo on the backs if you like.", "cards"],
+  ["Horse race", "Eight horses, 45 seconds and a commentator. Any of them can win.", "race"],
+  ["The Last Box", "Your prizes in the boxes. Take the offer, or open the last one?", "boxes"],
 ];
 const INCLUDED: [string, string[]][] = [
   ["For your singers", ["Scan a code, no app and no sign-up", "Their place in the list, counted down on a flip sign", "Duets, key changes and dedications", "A picture to share once they have sung"]],
@@ -126,7 +128,7 @@ const INCLUDED: [string, string[]][] = [
   ["After the night", ["Your night in numbers, by email", "Trends: top songs and artists, singers by week, month and year", "Ready-made posts for your socials", "The songs people asked for that you did not have", "Names and requests deleted when you close"]],
 ];
 const FAQ: [string, string][] = [
-  ["Is it only for karaoke?", "No. Yer Up Pro adds gameshow mode: a quiz, bingo, music bingo, a prize wheel, a numbers draw and a higher or lower card game on your TV, from the same QR code. And on any plan, when you open a night you pick Karaoke, Disco requests or Both. On a disco night guests ask for a song and can add a dedication for you to read out. They see it is coming up, then that it is playing now, and you play requests in whatever order suits the floor. On a mixed night each guest chooses: sing it, or just play it."],
+  ["Is it only for karaoke?", "No. Yer Up Pro adds gameshow mode: a quiz, bingo, music bingo, a prize wheel, a numbers draw, a higher or lower card game, a horse race and The Last Box, a game of prizes and offers, on your TV, from the same QR code. And on any plan, when you open a night you pick Karaoke, Disco requests or Both. On a disco night guests ask for a song and can add a dedication for you to read out. They see it is coming up, then that it is playing now, and you play requests in whatever order suits the floor. On a mixed night each guest chooses: sing it, or just play it."],
   ["Do singers need an app or an account?", "No. They point their phone camera at your code and the page opens. They type a name the first time they ask, and that is all."],
   ["Will a singer's phone tell them when they are next?", "It flips to NEXT and then NOW on the page, with a buzz. Android phones can also be alerted with the page closed. iPhones only allow that for apps, so on an iPhone the page has to stay open. That is why the pub screen shows who is next, and why you still call the name."],
   ["What if the pub's signal is poor?", "The list lives with us, not on anybody's phone, so nothing is lost. A phone or desk that drops off says so and catches up by itself when it is back. Anyone without a phone, or without signal, you add by hand in a few seconds."],
@@ -959,7 +961,7 @@ function Swap({ words, still }: { words: string[]; still: boolean }) {
 export default function Rota({
   brand = "Yer Up",
   headline = ["Karaoke night?", "Yer Up!"],
-  lede = "Yer Up runs the night from the QR code on your tables: karaoke lists and song requests, quizzes, bingo, a prize wheel and a numbers draw, all on your own TV. Your customers use their own phones, with no app and no sign-up. It works beside whatever you play your music from.",
+  lede = "Yer Up runs the night from the QR code on your tables: karaoke lists and song requests, quizzes, bingo, a prize wheel and a horse race, all on your own TV. Your customers use their own phones, with no app and no sign-up. It works beside whatever you play your music from.",
   cta = "Start your free month",
   heat = "#d43a1f",
   mode = "light",
@@ -1170,7 +1172,7 @@ export default function Rota({
   const go = (id: string) => rootRef.current?.querySelector(`#yu-${id}`)?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
   const plans = [
     { name: "Yer Up", text: "", go: "", m: 4.99, y: 49, unit: "a month", unitY: "a year", hot: true, line: "The early bird price, for presenters and pubs alike. Sign up now and it stays your price for as long as you keep your subscription. It will go up for new sign-ups later.", pts: ["Everything in the list above", "First month free", "Your price is kept for as long as you stay", "Cancel any time from your account", "Singers never pay and never sign up"] },
-    { name: "Yer Up Pro", m: 14.99, y: 14.99, text: "£14.99", go: "See what is in Pro", unit: "a month", unitY: "a month", hot: false, line: "Gameshow mode, for the nights that are not karaoke. One tap turns your code and your TV from song requests into a game.", pts: ["Everything in Yer Up", "A quiz with over 3,000 checked questions", "Bingo, music bingo, the wheel, a numbers draw and higher or lower", "Up to three venues for £24.99 a month"] },
+    { name: "Yer Up Pro", m: 14.99, y: 14.99, text: "£14.99", go: "See what is in Pro", unit: "a month", unitY: "a month", hot: false, line: "Gameshow mode, for the nights that are not karaoke. One tap turns your code and your TV from song requests into a game.", pts: ["Everything in Yer Up", "A quiz with over 3,000 checked questions", "Bingo, music bingo, the wheel, a numbers draw and higher or lower", "A 3D horse race with commentary, and The Last Box", "Up to three venues for £24.99 a month"] },
     { name: "Pub, your own look", text: "", go: "", m: 100, y: 100, unit: "once, on top", unitY: "once, on top", hot: false, line: "The singer page designed for your pub alone: your logo, colours, typeface and style of sign.", pts: ["A look made for you and nobody else", "One payment, no extra monthly cost", "Your posters and pub screen match"] },
   ];
 
@@ -1350,10 +1352,10 @@ export default function Rota({
             <h2 className="rta-h2 rta-rv">
               Not karaoke tonight?
               <br />
-              <span>Run a quiz, bingo or a draw.</span>
+              <span>Run a quiz, bingo or a race night.</span>
             </h2>
             <p className="yu-games-p rta-rv">
-              One tap in your portal switches your QR code and your TV from song requests to a game. Teams answer the quiz on their phones, the bingo balls drop on the screen, the wheel spins, the numbers draw picks itself and the cards turn for higher or lower. It
+              One tap in your portal switches your QR code and your TV from song requests to a game. Teams answer the quiz on their phones, the bingo balls drop on the screen, the wheel spins, the numbers draw picks itself and the horses come round the last bend. It
               comes with Yer Up Pro: £14.99 a month for a presenter or a venue, or £24.99 a month for up to three venues.
             </p>
             <div className="yu-games-g">

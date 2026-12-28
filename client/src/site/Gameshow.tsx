@@ -1,4 +1,4 @@
-// The landing page for Pro: quiz, bingo, music bingo, the wheel, the numbers draw and higher or lower. Every picture is the real screen, from a test night.
+// The landing page for Pro and every game in it. Every picture is the real screen, from a test night.
 import { useEffect } from 'react';
 import '../styles/game.css';
 
@@ -9,11 +9,13 @@ const GAMES = [
   { id: 'wheel', shot: 'wheel', name: 'The wheel', line: 'Spin it for forfeits, treats or a winner.', pts: ['Put up to 24 things on it, in your own words', 'The host spins and the whole room watches it land', 'Every result is recorded with its time'] },
   { id: 'draw', shot: 'draw', name: 'Numbers draw', line: 'Your own draw, any size.', pts: ['Choose how many numbers are in the draw and how many come out', 'The balls drop one at a time', 'The last results are kept on record'] },
   { id: 'cards', shot: 'cards', name: 'Higher or lower', line: 'A row of cards and a room shouting at the telly.', pts: ['Three to eight playing cards, turned one at a time on your TV', 'The room calls higher or lower and the host presses it', 'Your Yer Up character on the backs of the cards, or your own logo', 'One change of card a row, aces high, and a pair ends it'] },
+  { id: 'race', shot: 'race', name: 'Horse race', line: 'Eight horses, 45 seconds, and a room shouting for its number.', pts: ['A 3D race on your TV, with hoofs, a crowd and a commentator who calls the horses by number', 'Any horse can win: the result is drawn at random on our server', 'Type in who has which horse, and set the prize for each race', 'Name the good cause if it is a charity race night', 'New horse names for every race'] },
+  { id: 'boxes', shot: 'boxes', name: 'The Last Box', line: 'One player, one box to keep, and an offer that is hard to refuse.', pts: ['Six to 22 boxes, each with a prize you have typed in: a round, a pizza, a beer mat', 'The player keeps one box and opens the rest, a few at a time', 'You make the offers, and the player takes them or plays on', 'Nobody knows what is in a box until it opens, not even you', 'With a voice, a bell and a crowd that groans in the right places'] },
 ];
 const PLANS = [
   { name: 'Presenter', price: '£4.99', note: 'a month', pts: ['Karaoke list and song requests', 'One code for every pub you work', 'Everything on the main page'] },
   { name: 'Venue', price: '£4.99', note: 'a month', pts: ['Everything in Presenter', 'A code that stays with your pub', 'Sign-ins for your bar staff'] },
-  { name: 'Pro', price: '£14.99', note: 'a month, presenter or venue', hot: true, pts: ['Everything in your plan', 'Gameshow mode: quiz, bingo, music bingo, the wheel, the numbers draw and higher or lower', 'Switch between requests and games in one tap'] },
+  { name: 'Pro', price: '£14.99', note: 'a month, presenter or venue', hot: true, pts: ['Everything in your plan', 'Gameshow mode: quiz, bingo, music bingo, the wheel, the numbers draw, higher or lower, the horse race and The Last Box', 'Switch between requests and games in one tap'] },
   { name: 'Venues Pro', price: '£24.99', note: 'a month, up to three sites', pts: ['Pro for up to three venues', 'One bill', 'Each site keeps its own code and screen'] },
 ];
 
@@ -25,7 +27,7 @@ export default function GameshowPage() {
       <main>
         <section className="gs-hero">
           <h1>Quiz night. Bingo night.<br />Same code, same screen.</h1>
-          <p className="gs-lede">Yer Up Pro turns the QR code on your tables into a quiz, a bingo hall, music bingo, a prize wheel, a numbers draw or a game of higher or lower. One tap in your portal switches from song requests to gameshow mode, and one tap switches back.</p>
+          <p className="gs-lede">Yer Up Pro turns the QR code on your tables into a quiz, a bingo hall, music bingo, a prize wheel, a race night and more. One tap in your portal switches from song requests to gameshow mode, and one tap switches back.</p>
           <div className="gs-acts"><a className="gs-cta big" href="/signup">Start your free month</a><span>Pro is £14.99 a month. No app for your customers, nothing to install.</span></div>
           <img className="gs-shot" src="/shots/bingo.webp" width="1280" height="676" alt="The pub TV during a bingo game: the last ball called and the board of ninety numbers." />
         </section>

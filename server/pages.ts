@@ -13,11 +13,11 @@ const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'
 type Head = { title: string; about: string; at?: string; hide?: boolean; extra?: string };
 const HOME: Head = {
   title: "Yer Up! Karaoke, quiz and bingo nights from your customers' phones",
-  about: `Yer Up runs pub entertainment from one QR code: karaoke lists and song requests, quizzes, bingo, a prize wheel and a numbers draw on your own TV. From £${PRICE.monthly} a month, first month free.`,
+  about: `Yer Up runs pub entertainment from one QR code: karaoke lists and song requests, quizzes, bingo, a prize wheel and a horse race on your own TV. From £${PRICE.monthly} a month, first month free.`,
   at: '/',
   extra: `<script type="application/ld+json">${JSON.stringify({
     '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Yer Up', url: `${APP_URL}/`, applicationCategory: 'BusinessApplication', operatingSystem: 'Any, in a web browser',
-    description: 'Karaoke lists, song requests, quizzes, bingo, a prize wheel and a numbers draw for pubs, from one QR code and the customers\' own phones.',
+    description: 'Karaoke lists, song requests, quizzes, bingo, a prize wheel and a horse race for pubs, from one QR code and the customers\' own phones.',
     offers: [['Monthly', PRICE.monthly], ['Yearly', PRICE.yearly]].map(([name, price]) => ({ '@type': 'Offer', name, price: String(price), priceCurrency: 'GBP' })),
   }).replace(/</g, '\\u003c')}</script>`,
 };
@@ -25,7 +25,7 @@ const FIXED: Record<string, Head> = {
   '/': HOME,
   '/privacy': { title: 'Privacy · Yer Up', about: 'What Yer Up keeps about singers, presenters and pubs, why, and for how long.', at: '/privacy' },
   '/terms': { title: 'Terms · Yer Up', about: 'The terms for using Yer Up, for karaoke, song requests and game nights in pubs.', at: '/terms' },
-  '/gameshow': { title: 'Gameshow nights: quiz, bingo and more · Yer Up Pro', about: 'Yer Up Pro turns the QR code on your tables into a quiz, UK 90-ball bingo, a prize wheel, a numbers draw or higher or lower, on your own TV. £14.99 a month.', at: '/gameshow' },
+  '/gameshow': { title: 'Gameshow nights: quiz, bingo and more · Yer Up Pro', about: 'Yer Up Pro turns the QR code on your tables into a quiz, UK 90-ball bingo, a prize wheel, a horse race and more, on your own TV. £14.99 a month.', at: '/gameshow' },
   '/care-homes': { title: 'Bingo, quizzes and games for care homes · Yer Up', about: 'Bingo, quizzes with your own photo rounds, music bingo and higher or lower on the lounge TV, run from one laptop. £4.99 a month for care homes and day centres.', at: '/care-homes' },
   '/login': { title: 'Sign in · Yer Up', about: 'Sign in to your Yer Up desk.', at: '/login' },
   '/signup': { title: 'Start your free month · Yer Up', about: HOME.about, at: '/signup' },
