@@ -47,7 +47,7 @@ export function Gameshow(ctx: any) {
     {game === 'draw' && <DrawDesk show={s.show?.kind === 'draw' ? s.show : null} act={act} log={s.log} />}
     {game === 'cards' && <CardsDesk show={s.show?.kind === 'cards' ? s.show : null} act={act} log={s.log} cardLogo={s.cardLogo} mascot={s.mascot} />}
     {desk && !g.gameshow && <div className="banner plain" role="status"><span>Your TV is still on song requests, so the room won’t see this game yet.</span><button className="btn k s" onClick={() => act('/api/portal/game/mode', { gameshow: true }, 'Gameshow mode is on.')}>Turn on gameshow mode</button></div>}
-    {desk && <div className="gm-own">{game === 'boxes' ? <BoxDesk {...ctx} /> : <RaceDesk {...ctx} />}</div>}
+    {desk && <div className="gm-solo">{game === 'boxes' ? <BoxDesk {...ctx} /> : <RaceDesk {...ctx} />}</div>}
   </>);
 }
 
