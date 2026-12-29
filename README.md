@@ -207,7 +207,7 @@ Eight horses run on the TV for about 45 seconds, run from the Gameshow tab. The 
 - The hoofs and crowd are recordings (`sound.ts`). Browsers only allow sound after a tap, so tap Sound on once on the TV.
 - The race downloads about 5 MB of pictures and sound the first time. The browser keeps them after that.
 - Everything borrowed is credited in `client/public/race-credits.txt`, linked from the privacy page. The horse's licence requires that credit, so keep it.
-- The race is drawn in 3D with three.js (`scene3d.ts` for the course and cameras, `horse3d.ts` for the horses and jockeys). It picks its picture quality the same way as The Last Box. A screen that can't manage 3D gets the flat drawing in `draw.ts`.
+- The race is drawn in 3D with three.js (`scene3d.ts` for the course and cameras, `horse3d.ts` for the horses, `rider3d.ts` for the jockeys). It picks its picture quality the same way as The Last Box. A screen that can't manage 3D gets the flat drawing in `draw.ts`.
 - `horse.glb` is by henrysteve973, CC BY 4.0. Its source is in `horse-model.txt`. Its gallop doesn't join up from the last drawing to the first, so `closeLoop` in `horse3d.ts` rebuilds it as a smooth loop.
 - The bank of horse names is `client/src/race/names.ts`. Eight are drawn for each race, never the ones just used. Add or remove any you like.
 - The host sets the prize for each race. A plain number is shown in pounds.

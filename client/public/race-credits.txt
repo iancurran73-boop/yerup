@@ -7,7 +7,7 @@ PICTURES AND MODELS
   https://creativecommons.org/licenses/by/4.0/
   This licence requires the credit, so keep this file on the site.
 
-The people in the crowd are pictures made from Microsoft Rocketbox avatars, under the MIT licence at the end of this file.
+The jockeys are made from Microsoft Rocketbox avatars, with new kit, hats, goggles, whips and stirrups. The people in the crowd are pictures made from them. Both are used under the MIT licence at the end of this file.
   https://github.com/microsoft/Microsoft-Rocketbox
 
 Turf: "Leafy Grass" and "Grass Ground" from Poly Haven, CC0. https://polyhaven.com

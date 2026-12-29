@@ -1,11 +1,11 @@
-Where horse.glb and the pictures in tex/ came from. The public copy is client/public/race-credits.txt: keep the two in step.
+Where horse.glb, rider.glb and the pictures in tex/ came from. The public copy is client/public/race-credits.txt: keep the two in step.
 
 "Horse" by henrysteve973, licensed under CC BY 4.0. Changes: saddle and horseshoes removed, new coats, a number cloth and girth added, only two movements kept.
   https://sketchfab.com/3d-models/horse-a6f860e43e364619bccb174a1ac7d0c9
   https://creativecommons.org/licenses/by/4.0/
   This licence requires the credit, so keep this file on the site.
 
-The people in the crowd are pictures made from Microsoft Rocketbox avatars, under the MIT licence at the end of this file.
+The jockeys are made from Microsoft Rocketbox avatars, with new kit, hats, goggles, whips and stirrups. The people in the crowd are pictures made from them. Both are used under the MIT licence at the end of this file.
   https://github.com/microsoft/Microsoft-Rocketbox
 
 Turf: "Leafy Grass" and "Grass Ground" from Poly Haven, CC0. https://polyhaven.com

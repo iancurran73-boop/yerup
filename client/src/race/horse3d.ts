@@ -4,13 +4,15 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { HORSES, type Horse } from './horses';
 import { clamp } from './model';
+import { loadRider, Rider, type RiderModel, type Side } from './rider3d';
 
 export const SIZE = 0.45, NOSE = 3.44 * SIZE, LENGTH = 2.4;   // metres to one unit here, back to front, and one horse length
 const STRIDE = 5.4, OWN = 0.231, SHIFT = -0.23;              // metres to one full stride, near what the hoofs cover, so they don't skate; the horse model's own units turned into these
 const v3 = (x: number, y: number, z: number) => new T.Vector3(x, y, z), hash = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 const SPINE = 'BN_Spine_02_04_04', NECK = 'BN_Neck_01_07_07', HEAD = 'BN_Head_00_016_015', TAIL = ['BN_Tail_00_061_067', 'BN_Tail_01_062_068', 'BN_Tail_02_063_069', 'BN_Tail_03_064_070', 'BN_Tail_04_065_071'];
 
-export type Model = { scene: T.Object3D; clips: T.AnimationClip[]; rest: Float32Array; up: Float32Array; tail: T.Quaternion[]; rug: T.BufferGeometry; girth: T.BufferGeometry; pics: Record<'coat' | 'bumps' | 'hair' | 'tack', T.Texture> };
+export type Model = { scene: T.Object3D; clips: T.AnimationClip[]; rest: Float32Array; up: Float32Array; tail: T.Quaternion[]; rug: T.BufferGeometry; girth: T.BufferGeometry; pics: Pictures<T.Texture>; rider: RiderModel };
+type Pictures<X> = Record<'coat' | 'bumps' | 'hair' | 'tack' | 'faces' | 'silk', X>;
 /* The gallop comes as 24 drawings, 24 to the second, with no 25th to lead back to the first. Played as it is, every leg jumps once a stride.
    So each joint is sampled at the 24, the loop is closed over a full second, and the small jerks between drawings are smoothed: a stride is a
    repeating movement, so it is rebuilt from its first few harmonics. */
@@ -29,9 +31,10 @@ export function closeLoop(clip: T.AnimationClip) {
   });
   return new T.AnimationClip(clip.name, 1, tracks);
 }
-export async function loadModel(url: string, pictures: Record<'coat' | 'bumps' | 'hair' | 'tack', string>): Promise<Model> {
-  const model = (async () => { let bytes: ArrayBuffer; if (url.startsWith('data:')) bytes = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0)).buffer; else { const r = await fetch(url); if (!r.ok) throw new Error('horse model missing'); bytes = await r.arrayBuffer(); } return new GLTFLoader().parseAsync(bytes, ''); })();
-  const pics = {} as Model['pics'], loader = new T.TextureLoader(); const [g] = await Promise.all([model, ...(Object.keys(pictures) as (keyof typeof pictures)[]).map(async (k) => { const t = await loader.loadAsync(pictures[k]); t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (k === 'hair' || k === 'tack') t.colorSpace = T.SRGBColorSpace; pics[k] = t; })]);
+const bytesOf = async (url: string) => { let bytes: ArrayBuffer; if (url.startsWith('data:')) bytes = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0)).buffer; else { const r = await fetch(url); if (!r.ok) throw new Error('race model missing'); bytes = await r.arrayBuffer(); } return bytes; };
+export async function loadModel(url: string, riderUrl: string, pictures: Pictures<string>): Promise<Model> {
+  const model = bytesOf(url).then((b) => new GLTFLoader().parseAsync(b, '')), body = bytesOf(riderUrl);
+  const pics = {} as Model['pics'], loader = new T.TextureLoader(); const [g, b] = await Promise.all([model, body, ...(Object.keys(pictures) as (keyof typeof pictures)[]).map(async (k) => { const t = await loader.loadAsync(pictures[k]); t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (k === 'hair' || k === 'tack' || k === 'faces') t.colorSpace = T.SRGBColorSpace; pics[k] = t; })]);
   g.animations = g.animations.map((c) => (c.name === 'Gallop' ? closeLoop(c) : c));
   // Everything is measured with the horse standing square: where its coat changes colour, and how the number cloth and girth lie on it.
   const mixer = new T.AnimationMixer(g.scene), stand = (name: string) => { mixer.stopAllAction(); mixer.clipAction(g.animations.find((c) => c.name === name)!).play(); mixer.setTime(0); g.scene.updateMatrixWorld(true); };
@@ -52,7 +55,7 @@ export async function loadModel(url: string, pictures: Record<'coat' | 'bumps' |
     for (let r = 0; r < 2; r++) { const c = pos.slice(), W = (nz + 1) * 3; for (let i = 1; i < na; i++) for (let k = 0; k <= nz; k++) for (let x = 0; x < 2; x++) { const q = i * W + k * 3 + x; pos[q] = (c[q] * 2 + c[q - W] + c[q + W]) / 4; } }
     const o = new T.BufferGeometry(); o.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); o.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); o.setAttribute('skinIndex', new T.Uint16BufferAttribute(si, 4)); o.setAttribute('skinWeight', new T.Float32BufferAttribute(sw, 4)); o.setIndex(index); o.computeVertexNormals(); return o;
   };
-  return { scene: g.scene, clips: g.animations, rest, up, tail, rug: strip(-5.6, 0.6, 2.05, 14, 40, 0.13), girth: strip(1.8, 2.5, 3.1, 2, 44, 0.12), pics };
+  return { scene: g.scene, clips: g.animations, rest, up, tail, rug: strip(-5.6, 0.6, 2.05, 14, 40, 0.13), girth: strip(1.8, 2.5, 3.1, 2, 44, 0.12), pics, rider: await loadRider(b, pics.faces, pics.silk) };
 }
 const part = (o: T.Object3D, name: string) => { let out: T.SkinnedMesh | null = null; o.traverse((x: any) => { if (x.isSkinnedMesh && x.name === name) out = x; }); return out! as T.SkinnedMesh; };
 
@@ -83,18 +86,6 @@ function cloth(h: Horse, k: number) {
     for (const [y, turn] of [[215, 0], [809, Math.PI]]) { c.save(); c.translate(256, y); c.rotate(turn); c.scale(-1, -1); c.fillText(String(k + 1), 0, 14); c.restore(); }
   });
 }
-function silks(h: Horse) {
-  return texture(256, 256, (c) => {
-    c.fillStyle = h.colour; c.fillRect(0, 0, 256, 256); c.fillStyle = h.trim;
-    if (h.silks === 'hoops') for (let i = 0; i < 3; i++) c.fillRect(0, 30 + i * 80, 256, 38);
-    if (h.silks === 'halves') c.fillRect(0, 0, 256, 128);
-    if (h.silks === 'sash') for (const o of [0, 128]) { c.beginPath(); c.moveTo(o, 0); c.lineTo(o + 44, 0); c.lineTo(o + 128, 256); c.lineTo(o + 84, 256); c.fill(); }
-    if (h.silks === 'spots') for (let y = 0; y < 4; y++) for (let x = 0; x < 6; x++) { c.beginPath(); c.arc((x + (y % 2 ? 0.5 : 0)) * 43 + 12, y * 64 + 32, 14, 0, 7); c.fill(); }
-    if (h.silks === 'chevron') for (const o of [0, 128]) { c.beginPath(); c.moveTo(o, 60); c.lineTo(o + 64, 150); c.lineTo(o + 128, 60); c.lineTo(o + 128, 118); c.lineTo(o + 64, 208); c.lineTo(o, 118); c.fill(); }
-  });
-}
-/* A rounded limb one unit long, thicker at one end. */
-const limb = (a: number, b: number, flat = 1) => { const pts: T.Vector2[] = []; for (let i = 0; i <= 4; i++) { const t = (i / 4) * Math.PI / 2; pts.push(new T.Vector2(a * Math.sin(t), -a * Math.cos(t) * 0.5)); } for (let i = 1; i < 6; i++) { const k = i / 6; pts.push(new T.Vector2(a + (b - a) * k + Math.sin(k * Math.PI) * 0.018, k)); } for (let i = 4; i >= 0; i--) { const t = (i / 4) * Math.PI / 2; pts.push(new T.Vector2(b * Math.sin(t), 1 + b * Math.cos(t) * 0.5)); } const g = new T.LatheGeometry(pts, 14); g.scale(1, 1, flat); return g; };
 /* Creases for silks and cloth, as a normal map. */
 let creases: T.CanvasTexture | null = null;
 const folds = () => creases ||= (() => {
@@ -102,11 +93,13 @@ const folds = () => creases ||= (() => {
   const t = texture(N, N, (c) => { const im = c.createImageData(N, N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const dx = (f(x + 1, y) - f(x - 1, y)) * 2.6, dy = (f(x, y + 1) - f(x, y - 1)) * 2.6, l = Math.hypot(dx, dy, 1), i = (y * N + x) * 4; im.data[i] = 127.5 - (dx / l) * 127; im.data[i + 1] = 127.5 + (dy / l) * 127; im.data[i + 2] = 127.5 + 127 / l; im.data[i + 3] = 255; } c.putImageData(im, 0, 0); });
   t.colorSpace = T.NoColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; return t;
 })();
-let shapes: any; const kit = () => (shapes ||= { torso: limb(0.27, 0.37, 0.72), thigh: limb(0.2, 0.15), boot: limb(0.14, 0.1), foot: limb(0.1, 0.08), arm: limb(0.15, 0.11), fore: limb(0.115, 0.075), ball: new T.SphereGeometry(1, 18, 14), cap: new T.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), rein: new T.CylinderGeometry(0.014, 0.014, 1, 4).translate(0, 0.5, 0) });
+/* A light racing saddle: a pad that curves over the back, raised a little at each end, with short flaps. */
+const seat = () => { const g = new T.PlaneGeometry(1, 1, 20, 12), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) * 2, z = p.getY(i) * 2, a = x * (1.02 + 0.22 * z), r = 0.5; p.setXYZ(i, Math.sin(a) * r, (Math.cos(a) - 1) * r * 1.25 + 0.05 + 0.1 * z * z * (1 - x * x), z * 0.5 * (1 - 0.12 * x * x)); } g.computeVertexNormals(); return g; };
+let shapes: { rein: T.BufferGeometry; strap: T.BufferGeometry; seat: T.BufferGeometry } | null = null; const kit = () => (shapes ||= { rein: new T.CylinderGeometry(0.016, 0.016, 1, 5).translate(0, 0.5, 0), strap: new T.BoxGeometry(0.018, 1, 0.055).translate(0, 0.5, 0), seat: seat() });
 
 export class Runner {
   root = new T.Group(); private horse: T.Object3D; private mixer: T.AnimationMixer; private run: T.AnimationAction; private idle: T.AnimationAction;
-  private bones: Record<string, { o: T.Object3D; inv: T.Matrix4 }> = {}; private bits: Record<string, T.Mesh> = {}; private head = new T.Group(); tag: T.Sprite; private inv = new T.Matrix4(); private m = new T.Matrix4();
+  private bones: Record<string, { o: T.Object3D; inv: T.Matrix4 }> = {}; private bits: Record<string, T.Mesh> = {}; private rider: Rider; tag: T.Sprite; private inv = new T.Matrix4(); private m = new T.Matrix4();
   private bend: { o: T.Object3D; by: number }[] = []; private tail: { o: T.Object3D; q: T.Quaternion }[] = []; private touched: { o: T.Object3D; q: T.Quaternion }[] = []; private q = new T.Quaternion(); private r = new T.Quaternion();
   constructor(model: Model, public k: number) {
     const h = HORSES[k], P = model.pics; this.horse = clone(model.scene); this.horse.scale.setScalar(OWN); this.horse.position.z = SHIFT; this.root.add(this.horse); this.root.scale.setScalar(SIZE);
@@ -123,19 +116,15 @@ export class Runner {
     const rug = wear(model.rug, new T.MeshStandardMaterial({ map: cloth(h, k), normalMap: folds(), normalScale: new T.Vector2(0.18, 0.18), roughness: 0.85, side: T.DoubleSide })), girth = wear(model.girth, new T.MeshStandardMaterial({ color: '#4A3428', roughness: 0.7, side: T.DoubleSide }));
     for (const s of [coat, hair, eyes, bridle, rug, girth]) { s.castShadow = s === coat || s === hair || s === rug; s.receiveShadow = true; s.frustumCulled = false; }
     // the jockey
-    const K = kit(), silk = new T.MeshStandardMaterial({ map: silks(h), normalMap: folds(), normalScale: new T.Vector2(0.55, 0.55), roughness: 0.42 }), sleeve = new T.MeshStandardMaterial({ color: h.silks === 'halves' || h.silks === 'plain' ? h.colour : h.trim, roughness: 0.42, normalMap: folds(), normalScale: new T.Vector2(0.5, 0.5) }), upper = new T.MeshStandardMaterial({ color: h.colour, roughness: 0.42, normalMap: folds(), normalScale: new T.Vector2(0.4, 0.4) }), white = new T.MeshStandardMaterial({ color: '#ECE8DF', roughness: 0.7, normalMap: folds(), normalScale: new T.Vector2(0.22, 0.22) }), black = new T.MeshStandardMaterial({ color: '#15110F', roughness: 0.32 }), skin = new T.MeshStandardMaterial({ color: ['#E6B08C', '#9A6440', '#F0C3A2', '#C98B62', '#E6B08C', '#6E4329', '#F0C3A2', '#D9A078'][k], roughness: 0.65 }), leather = new T.MeshStandardMaterial({ color: '#2B1B14', roughness: 0.6 });
-    const add = (n: string, g: T.BufferGeometry, mat: T.Material) => { const m = new T.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; this.bits[n] = m; this.root.add(m); };
-    add('torso', K.torso, silk); for (const s of ['L', 'R']) { add('thigh' + s, K.thigh, white); add('boot' + s, K.boot, black); add('foot' + s, K.foot, black); add('arm' + s, K.arm, upper); add('fore' + s, K.fore, sleeve); add('hand' + s, K.ball, white); this.bits['hand' + s].scale.set(0.085, 0.085, 0.11); add('rein' + s, K.rein, leather); }
-    add('seat', K.ball, white); this.bits.seat.scale.set(0.29, 0.25, 0.29); add('saddle', K.ball, leather); this.bits.saddle.scale.set(0.4, 0.13, 0.52);
-    const on = (g: T.BufferGeometry, mat: T.Material, p: number[], s: number[], r = 0) => { const m = new T.Mesh(g, mat); m.position.set(p[0], p[1], p[2]); m.scale.set(s[0], s[1], s[2]); m.rotation.x = r; m.castShadow = true; this.head.add(m); };
-    on(K.ball, skin, [0, 0, 0.03], [0.185, 0.235, 0.21]); on(K.ball, skin, [0, -0.03, 0.235], [0.035, 0.05, 0.05]); on(K.cap, upper, [0, 0.045, 0], [0.245, 0.27, 0.275], -0.12); on(K.ball, sleeve, [0, 0.08, 0.26], [0.19, 0.022, 0.16], 0.12); on(K.ball, sleeve, [0, 0.32, -0.02], [0.05, 0.05, 0.05]); on(K.ball, black, [0, 0.03, 0.15], [0.165, 0.062, 0.105]); on(K.fore, black, [0, -0.2, 0.06], [1.5, 0.05, 1.7]);
-    this.root.add(this.head);
+    this.rider = new Rider(this.root, model.rider, h, k);
+    const K = kit(), leather = new T.MeshStandardMaterial({ color: '#2B1B14', roughness: 0.5, side: T.DoubleSide }), add = (n: string, g: T.BufferGeometry) => { const m = new T.Mesh(g, leather); m.castShadow = m.receiveShadow = true; this.bits[n] = m; this.root.add(m); };
+    add('saddle', K.seat); for (const s of ['L', 'R']) { add('rein' + s, K.rein); add('strap' + s, K.strap); }
     this.tag = new T.Sprite(new T.SpriteMaterial({ map: texture(128, 128, (c) => { c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(64, 67, 60, 0, 7); c.fill(); c.fillStyle = '#FFFDF6'; c.beginPath(); c.arc(64, 62, 60, 0, 7); c.fill(); c.fillStyle = h.colour; c.beginPath(); c.arc(64, 62, 52, 0, 7); c.fill(); c.fillStyle = h.on; c.font = `800 74px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(k + 1), 64, 66); }), depthTest: false, transparent: true, toneMapped: false, fog: false })); this.tag.renderOrder = 10;
   }
   private at(bone: string, x: number, y: number, z: number, soft = 1) { const b = this.bones[bone], p = v3(x, y, z).applyMatrix4(this.m.multiplyMatrices(b.o.matrixWorld, b.inv)).applyMatrix4(this.inv); return soft === 1 ? p : p.lerp(v3(x, y, z), 1 - soft); }
   private span(n: string, a: T.Vector3, b: T.Vector3) { const m = this.bits[n], d = b.clone().sub(a), l = d.length(); m.position.copy(a); m.quaternion.setFromUnitVectors(v3(0, 1, 0), d.divideScalar(l || 1)); m.scale.set(1, l, 1); }
-  /* go: 0 standing to 1 galloping. dist: metres run, which sets the stride. drive: how hard the jockey pushes. joy: 1 for the winner's salute. */
-  pose(dist: number, go: number, time: number, drive: number, joy = 0) {
+  /* go: 0 standing to 1 galloping. dist: metres run, which sets the stride. drive: how hard the jockey pushes. joy: 1 for the winner's salute. racing: goggles down. */
+  pose(dist: number, go: number, time: number, drive: number, joy = 0, racing = false) {
     const phase = dist / STRIDE + hash(this.k + 3); this.run.time = (((phase % 1) + 1) % 1) * this.run.getClip().duration; this.idle.time = (time * 0.8 + this.k * 0.7) % this.idle.getClip().duration; this.run.setEffectiveWeight(go); this.idle.setEffectiveWeight(1 - go);
     // the mixer only writes a joint when its value has changed, so last frame's bends are taken off first or they would add up
     for (const j of this.touched) j.o.quaternion.copy(j.q); this.mixer.update(0); for (const j of this.touched) j.q.copy(j.o.quaternion);
@@ -144,16 +133,18 @@ export class Runner {
     const nod = go * (0.8 + 0.3 * Math.sin(phase * Math.PI * 2 + 2.2)); if (go > 0.01) { this.root.updateMatrixWorld(true); this.root.getWorldQuaternion(this.r); for (const b of this.bend) { b.o.parent!.getWorldQuaternion(this.q).premultiply(this.r.clone().invert()); const turn = new T.Quaternion().setFromAxisAngle(v3(1, 0, 0), b.by * nod); b.o.quaternion.premultiply(this.q.clone().invert().multiply(turn).multiply(this.q)); b.o.updateWorldMatrix(false, true); } }
     this.root.updateMatrixWorld(true); this.inv.copy(this.root.matrixWorld).invert();
     const w = Math.sin(phase * Math.PI * 2 + 0.6), push = go * drive * w, up = 1 - go;
-    // the seat floats above the saddle, taking out most of the horse's movement
-    const hip = this.at('Torso2', 0, 4.12 - up * 0.3, -0.06, 0.45), neck = hip.clone().add(v3(0, 0.62 + up * 0.62 + push * 0.03, 1.1 - up * 0.45 + push * 0.09)); const saddle = this.at('Torso2', 0, 3.56, 0.2);
-    this.span('torso', hip, neck); this.bits.seat.position.copy(hip); this.bits.saddle.position.copy(saddle);
-    this.head.position.copy(neck).add(v3(0, 0.27 + up * 0.08, 0.3 - up * 0.2)); this.head.rotation.x = 0.12 - up * 0.1; this.head.rotation.y = joy ? Math.sin(time * 1.3) * 0.5 : 0;
-    for (const s of ['L', 'R']) {
-      const q = s === 'L' ? 1 : -1, toe = this.at('Torso2', q * 0.66, 2.72 - up * 0.25, 0.5, 0.8), knee = this.at('Torso2', q * 0.6, 3.45 - up * 0.1, 0.9 - up * 0.1, 0.7), h0 = hip.clone().add(v3(q * 0.15, 0, 0));
-      this.span('thigh' + s, h0, knee); this.span('boot' + s, knee, toe); this.span('foot' + s, toe.clone().add(v3(0, -0.02, -0.1)), toe.clone().add(v3(0, -0.02, 0.3)));
-      const sh = neck.clone().add(v3(q * 0.3, -0.06, -0.06)); let hand = this.at('Neck2', q * 0.13, 4.02, 1.36 + push * 0.24, 0.8), elbow = sh.clone().lerp(hand, 0.45).add(v3(q * 0.14, -0.2, -0.1));
-      if (joy && s === 'R') { const pump = Math.abs(Math.sin(time * 4.2)) * 0.22; elbow = sh.clone().add(v3(q * 0.38, 0.3 + pump, 0.05)); hand = sh.clone().add(v3(q * 0.42, 0.95 + pump * 1.4, 0.1)); }
-      this.span('arm' + s, sh, elbow); this.span('fore' + s, elbow, hand); this.bits['hand' + s].position.copy(hand); this.span('rein' + s, this.at('Head', q * 0.2, 3.74, 3.2), joy && s === 'R' ? this.at('Neck2', 0.1, 4, 1.3) : hand);
+    // the seat floats above the saddle, taking out most of the horse's movement, and the back stays low and nearly level
+    const hip = this.at('Torso2', 0, 4.2 - up * 0.26, -0.3 + up * 0.2, 0.45); this.bits.saddle.position.copy(this.at('Torso2', 0, 3.66, 0.12));
+    const ankle = {} as Record<Side, T.Vector3>, hand = {} as Record<Side, T.Vector3>, elbow = {} as Record<Side, T.Vector3>;
+    for (const s of ['L', 'R'] as Side[]) {
+      const q = s === 'L' ? 1 : -1; ankle[s] = this.at('Torso2', q * 0.68, 3.2 - up * 0.36, 0.28, 0.8); hand[s] = this.at('Neck2', q * 0.13, 4.12 + up * 0.12, 1.34 - up * 0.56 + push * 0.15, 0.55 + 0.25 * up); elbow[s] = v3(q * 0.55, -0.8, -0.5);
+    }
+    // the winner stands the whip up and punches the air
+    if (joy) { const pump = Math.sin(time * 4.2) * 0.5 + 0.5; hand.R = hip.clone().add(v3(-0.62 - 0.05 * pump, 2.0 + 0.2 * pump, 0.3)); elbow.R = v3(-1, -0.1, 0.25); }
+    this.rider.pose({ hip, hips: 0.95 - up * 0.9 + push * 0.03, chest: 1.4 - up * 1.22 + push * 0.07, look: 0.16 - up * 0.12 - joy * 0.1, turn: joy ? Math.sin(time * 1.3) * 0.5 : 0, sway: joy * 0.12 * Math.sin(time * 1.3), ankle, hand, elbow, goggles: racing ? 0 : 0.78, wrist: joy * -0.9 });
+    for (const s of ['L', 'R'] as Side[]) {
+      const q = s === 'L' ? 1 : -1; this.span('strap' + s, this.at('Torso2', q * 0.46, 3.5, 0.3), this.rider.on(`${s}_Foot`, v3(0, 0.1, 0.235)));
+      this.span('rein' + s, this.at('Head', q * 0.2, 3.74, 3.2), joy && s === 'R' ? this.rider.knuckle('L') : this.rider.knuckle(s));
     }
   }
 }

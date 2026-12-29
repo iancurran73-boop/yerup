@@ -5,6 +5,9 @@ import { HORSES } from './horses';
 import { clamp, smooth, RESULT_AT, type Race } from './model';
 import { loadModel, Runner, LENGTH, NOSE, SIZE } from './horse3d';
 import horseUrl from './horse.glb?url';
+import riderUrl from './rider.glb?url';
+import facesUrl from './tex/faces.webp?url';
+import silkUrl from './tex/silk-n.webp?url';
 import coatUrl from './tex/coat.webp?url';
 import bumpsUrl from './tex/coat-n.webp?url';
 import hairUrl from './tex/hair.webp?url';
@@ -153,7 +156,7 @@ export type Stage3D = { race(r: Race, clock: number): void; winner(k: number, t:
 export async function makeStage(el: HTMLCanvasElement, accent: string, sign: string): Promise<Stage3D> {
   // No graphics card worth the name means no 3D: the caller falls back to the flat drawing, which runs on anything.
   let force = false; try { force = localStorage.getItem('yu-race-3d') === 'on'; } catch { /* storage is off */ }
-  const gl = new T.WebGLRenderer({ canvas: el, antialias: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !force }); const model = await loadModel(horseUrl, { coat: coatUrl, bumps: bumpsUrl, hair: hairUrl, tack: tackUrl });
+  const gl = new T.WebGLRenderer({ canvas: el, antialias: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !force }); const model = await loadModel(horseUrl, riderUrl, { faces: facesUrl, silk: silkUrl, coat: coatUrl, bumps: bumpsUrl, hair: hairUrl, tack: tackUrl });
   const [people, leaves, turf, turfBumps, field] = await Promise.all([picture(crowdUrl), picture(leavesUrl), picture(turfUrl), picture(turfBumpsUrl, false), picture(fieldUrl)]);
   gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.0; gl.shadowMap.enabled = true; 
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1.78, 0.3, 2600), live: Live = { t: { value: 0 }, joy: { value: 0.1 }, people }; scene.fog = new T.Fog('#CFD3CC', 130, 1050);
@@ -243,7 +246,7 @@ export async function makeStage(el: HTMLCanvasElement, accent: string, sign: str
     live.t.value = now + 20; (dome.material as T.ShaderMaterial).uniforms.t.value = now; live.joy.value = clock < 0 ? 0.12 : 0.15 + 0.75 * smooth(0.6, 1, clock / rc.ms); direct(rc, clock, r);
     const go = smooth(0, 1.3, r), drive = 0.6 + 0.9 * smooth(0.7, 1, clock / rc.ms); let mid = V();
     runners.forEach((R3, k) => {
-      const run = rc.at(k, r) * LENGTH, u = run - D, q = place(u - NOSE, lane(k)), bend = smooth(0, 0.3, q.turn) * (1 - smooth(Math.PI - 0.3, Math.PI, q.turn)); R3.root.visible = R3.tag.visible = true; R3.root.position.copy(q.p); R3.root.rotation.set(0, q.turn + Math.PI / 2, 0); R3.root.rotateZ(0.07 * bend * go); R3.pose(run, go, now + 9, drive); mid.add(q.p);
+      const run = rc.at(k, r) * LENGTH, u = run - D, q = place(u - NOSE, lane(k)), bend = smooth(0, 0.3, q.turn) * (1 - smooth(Math.PI - 0.3, Math.PI, q.turn)); R3.root.visible = R3.tag.visible = true; R3.root.position.copy(q.p); R3.root.rotation.set(0, q.turn + Math.PI / 2, 0); R3.root.rotateZ(0.07 * bend * go); R3.pose(run, go, now + 9, drive, 0, true); mid.add(q.p);
       R3.tag.position.copy(place(u - NOSE + 0.5, lane(k), 0).p); tagSize(R3.tag, 2.72); (R3.tag.material as T.SpriteMaterial).opacity = smooth(-2600, -1500, clock);
       const step = Math.floor(run / 1.05); if (dt > 0 && go > 0.5 && steps[k] !== undefined && step !== steps[k]) { const back = place(u - NOSE - 0.8, lane(k) + (Math.random() - 0.5) * 0.4, 0.08), dir = place(u - NOSE + 0.2, lane(k)).p.sub(back.p).setY(0).normalize(); for (let i = 0; i < 3; i++) { const b = P[nextBit++ % N]; b.p.copy(back.p); b.v.copy(dir).multiplyScalar(3 + Math.random() * 5).add(V((Math.random() - 0.5) * 2, 2 + Math.random() * 3.4, (Math.random() - 0.5) * 2)); b.life = 1; b.s = 0.025 + Math.random() * 0.05; } if (step % 2 === 0) { const f = puffs[nextPuff++ % puffs.length]; f.life = 1; f.s.position.copy(back.p).setY(0.25); } } steps[k] = step;
     });
