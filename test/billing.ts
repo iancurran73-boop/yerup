@@ -3,7 +3,7 @@
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import Stripe from 'stripe';
-const PORT = Number(process.env.PORT || 3997), FAKE = PORT + 1000, B = `http://127.0.0.1:${PORT}`, KEEP = !!process.env.KEEP;
+const PORT = Number(process.env.PORT || 3990), FAKE = PORT + 1000, B = `http://127.0.0.1:${PORT}`, KEEP = !!process.env.KEEP;
 let pass = 0, fail = 0;
 const ok = (c: any, m: string) => { if (c) pass++; else { fail++; console.log('  FAIL:', m); } };
 
