@@ -197,22 +197,26 @@ The Last Box: one player, 6 to 22 boxes, and a prize the host has typed into eve
 
 ### The horse race
 
-Eight horses run on the TV for about 45 seconds, run from the Gameshow tab. The code is in `client/src/race/` (drawing, sound, how the race unfolds) and `server/race.ts`.
+Eight horses, grannies on mobility scooters, pigs or pantomime horses race on the TV for about 45 seconds, run from the Gameshow tab. The code is in `client/src/race/` (drawing, sound, how the race unfolds) and `server/race.ts`.
 
 - The server draws the finishing order at random when the host starts the race. Every horse has a one in eight chance, whatever it looks like on the way round.
-- The order is not sent anywhere before the off, and the host's desk shows the winner only once the TV has.
-- Players' names are typed in by the host. They go when the race is closed or the night ends, and after 12 hours at most.
-- Yer Up takes no money, on purpose, and there is no picking a horse by phone. Adding either could bring it under the rules for remote gambling, so ask the Gambling Commission first.
+- The order is not sent anywhere before the off. The host's desk and people's phones are told the winner only once the TV has shown it, after any photo finish and the slow-motion replay. How long those take is in `rules.ts`, which the server, desk, TV and phones all share.
+- Any number of people can be on one runner. The host types names in, with commas between them, or people pick on their own phones. A shared prize in pounds is divided for them. Names go when the race is closed or the night ends, and after 12 hours at most.
+- Yer Up takes no money, on purpose. Picking on phones is for races that are free to enter. The Gambling Commission says the exemptions for race nights and pub gaming can't be run remotely, so the desk tells a host who charges to turn phone picking off. Before adding any kind of payment, ask the Commission.
+- Tapping to cheer fills a meter on the TV. It never touches the result. Cheers are held in memory and never saved.
+- About 45 races in 100 are photo finishes: the server decides, and only the gap between the first two changes.
+- A race night is three to eight races with their own names, runners and weather. The first three score 5, 3 and 1 for everyone on them, and the final counts double. The leaderboard goes with the names.
+- Weather and jumps are for show. Nobody ever falls: a runner may clip a fence and stumble.
 - A commentator calls the race out loud, always by number and never by name, in the same voice as The Last Box. The words, and where each sits in `audio/commentator.mp3`, are in `caller.ts`; `model.ts` decides what is said and when. New lines have to be recorded and added to both files.
 - The hoofs and crowd are recordings (`sound.ts`). Browsers only allow sound after a tap, so tap Sound on once on the TV.
-- The race downloads about 5 MB of pictures and sound the first time. The browser keeps them after that.
+- The race downloads about 7 MB of pictures and sound the first time. The browser keeps them after that.
 - Everything borrowed is credited in `client/public/race-credits.txt`, linked from the privacy page. The horse's licence requires that credit, so keep it.
-- The race is drawn in 3D with three.js (`scene3d.ts` for the course and cameras, `horse3d.ts` for the horses, `rider3d.ts` for the jockeys). It picks its picture quality the same way as The Last Box. A screen that can't manage 3D gets the flat drawing in `draw.ts`.
+- The race is drawn in 3D with three.js (`scene3d.ts` for the course and cameras, `horse3d.ts` for the horses, `rider3d.ts` for the jockeys, `granny3d.ts`, `pig3d.ts` and `panto3d.ts` for the rest). It picks its picture quality the same way as The Last Box. A screen that can't manage 3D gets the flat drawing in `draw.ts`.
 - `horse.glb` is by henrysteve973, CC BY 4.0. Its source is in `horse-model.txt`. Its gallop doesn't join up from the last drawing to the first, so `closeLoop` in `horse3d.ts` rebuilds it as a smooth loop.
-- The bank of horse names is `client/src/race/names.ts`. Eight are drawn for each race, never the ones just used. Add or remove any you like.
+- The banks of names, one for each kind of runner, are in `client/src/race/names.ts`. Eight are drawn for each race, never the ones just used. Add or remove any you like.
 - The host sets the prize for each race. A plain number is shown in pounds.
 - Colours and silks are in `client/src/race/horses.ts`.
-- A phone that scans the code during a race sees who has which horse, never the result.
+- A phone that scans the code during a race sees who has which horse, and the result only after the TV.
 - `three` is the one package these two games added. It draws the 3D pictures, and only a screen showing one of them downloads it.
 
 ### Plans
