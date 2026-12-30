@@ -2,7 +2,7 @@
 process.env.PGLITE_DIR = 'memory';
 import { createHash } from 'node:crypto';
 import { initDb, q, one } from '../server/db';
-import { sha, whoIs, fairIndex, turns, standing, nudge, setPusher, accept, openNight, songKey, saveSongCounts, topSongs, topArtists, trends, backfillSongCounts, venuesCounted, capacity, ukTime, showTimes, clock, isEmail, clean } from '../server/core';
+import { freeUntil, sha, whoIs, fairIndex, turns, standing, nudge, setPusher, accept, openNight, songKey, saveSongCounts, topSongs, topArtists, trends, backfillSongCounts, venuesCounted, capacity, ukTime, showTimes, clock, isEmail, clean } from '../server/core';
 import { handleEvent, rewardReferrer } from '../server/billing';
 import { cues, lids, lengthOf } from '../client/src/boxes/show';
 import { LINES } from '../client/src/boxes/lines';
@@ -152,6 +152,7 @@ const ok = (c: any, m: string) => { if (c) pass++; else { fail++; console.log(' 
   ok(tight, 'a photo finish is a nose apart, then frozen, then shown again in slow motion'); ok(hops, 'everyone clears every fence, and nobody is in the air on the line');
   ok(kinds.every((k) => BANK[k].length >= 24 && new Set(BANK[k]).size === BANK[k].length && BANK[k].every((n) => n.length <= 24)), 'each kind of runner has plenty of names, all different');
   ok(each('£40', 3) === '£13.33' && each('£40', 2) === '£20' && each('£40', 1) === '' && each('A bar tab', 3) === '' && list(['Dave', 'Priya', 'Mo']) === 'Dave, Priya and Mo' && list(['A', 'B', 'C', 'D', 'E']) === 'A, B and 3 more', 'a prize in pounds is shared to the penny, and long lists of names are cut short');
+  { const t = Date.now(), at = (d: number, status = 'trial') => freeUntil({ status, trial_ends_at: new Date(t + d * 864e5) }, t); ok(at(-1) === 0 && at(9, 'cancelled') === 0 && freeUntil({ status: 'pending', trial_ends_at: null }) === 0 && at(9) === Math.ceil((t + 9 * 864e5) / 1000), 'free time carries over only while it is running'); }
   { const b = (name: string, points: number, wins: number) => ({ name, points, wins }); ok(champion([b('Dave', 18, 2), b('Mo', 18, 2), b('Zoe', 15, 2)]) === 'Dave and Mo share the night' && champion([b('Dave', 18, 2), b('Mo', 18, 1)]) === 'Dave wins the night' && champion([]) === 'Nobody wins the night', 'a tie at the end of a race night is shared'); }
   // who is told what, and when; and the points on a race night
   const N8 = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], hash = (t: string) => createHash('sha256').update('race:' + t).digest('hex').slice(0, 24), card = { title: 'x', prize: '', kind: 'horses', sky: 'day', jumps: false };

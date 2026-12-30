@@ -2,7 +2,7 @@
 import express, { Router } from 'express';
 import Stripe from 'stripe';
 import { q, one } from './db';
-import { APP_URL, PRICE, Problem, wrap, guard, ownerOnly, billingOn, proOn, PROD, changed, adminEmails, sendMail, MATS, matsOn } from './core';
+import { APP_URL, PRICE, Problem, wrap, guard, ownerOnly, billingOn, proOn, freeUntil, PROD, changed, adminEmails, sendMail, MATS, matsOn } from './core';
 
 export const billing = Router();
 /* The tests point this at a pretend Stripe on the same machine. The live site (PROD) never looks at it. */
@@ -19,13 +19,14 @@ billing.post('/api/portal/billing/checkout', guard('user'), ownerOnly, wrap(asyn
   if (pro && !proOn()) throw new Problem(400, 'Pro is not on sale by card yet. Email hello@yerup.co.uk and we will switch it on.');
   const price = pro ? process.env.STRIPE_PRICE_PRO : yearly ? process.env.STRIPE_PRICE_YEARLY : process.env.STRIPE_PRICE_MONTHLY;   // Pro is monthly only
   const mats = !!req.body.mats && matsOn();   // beer mats added at sign-up: one payment now, on top of the free month
+  const keeps = freeUntil(a);
   const session = await stripe().checkout.sessions.create({
     mode: 'subscription',
     ...(a.stripe_customer ? { customer: a.stripe_customer } : { customer_email: req.user.email }),
     line_items: [{ price: price as string, quantity: 1 }, ...(mats ? [{ price: process.env.STRIPE_PRICE_BEERMATS as string, quantity: 1 }] : [])],
     ...(mats ? { shipping_address_collection: { allowed_countries: ['GB'] as any } } : {}),
     // The free month is given once. Someone coming back after cancelling pays from day one.
-    subscription_data: { metadata: { account_id: String(a.id) }, ...(a.trial_ends_at ? {} : { trial_period_days: 30 }) },
+    subscription_data: { metadata: { account_id: String(a.id) }, ...(keeps ? { trial_end: keeps } : a.trial_ends_at ? {} : { trial_period_days: 30 }) },
     metadata: { account_id: String(a.id), kind: 'subscription', ...(mats ? { mats: '1' } : {}) },
     success_url: `${APP_URL}/portal?billing=done`, cancel_url: `${APP_URL}/portal?billing=cancelled`,
   });

@@ -174,6 +174,12 @@ export const earlyBird = () => process.env.EARLY_BIRD !== 'off';
 export const billingOn = () => !!process.env.STRIPE_SECRET_KEY;
 /* Pro can be bought by card once its Stripe price is set. Until then it is switched on by hand in /admin. */
 export const proOn = () => billingOn() && !!process.env.STRIPE_PRICE_PRO;
+/* Someone partway through a free month who adds a card keeps the rest of it: the end date for Stripe, in seconds, or 0.
+   Stripe needs at least 48 hours, so the last two days are rounded up, never down. */
+export function freeUntil(a: any, now = Date.now()) {
+  const left = a.status === 'trial' && a.trial_ends_at ? new Date(a.trial_ends_at).getTime() : 0;
+  return left > now ? Math.ceil(Math.max(left, now + 49 * 36e5) / 1000) : 0;
+}
 /* Whether singers may send requests, and the label shown for the account. */
 export function standing(a: any) {
   const now = Date.now(), overdueDays = a.overdue_since ? (now - new Date(a.overdue_since).getTime()) / 864e5 : 0;
