@@ -1,4 +1,5 @@
 // Platform admin: every account, billing standing, activity, and the design studio for a pub's own look.
+import { HelpAdmin } from '../portal/Help';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { get, post, patch } from '../api';
 import '../styles/desk.css';
@@ -46,12 +47,12 @@ export default function Admin() {
     <div className="app">
       <nav className="nav" aria-label="Platform admin">
         <div className="brand"><i aria-hidden="true">Y</i><span>Yer Up<small>Platform admin</small></span></div>
-        <ul>{[['accounts', 'Accounts'], ['activity', 'Activity']].map(([id, label]) => <li key={id}><button aria-current={tab === id && !picked ? 'page' : undefined} onClick={() => { setTab(id); setStudio(null); reload(); }}><span>{label}</span></button></li>)}</ul>
+        <ul>{[['accounts', 'Accounts'], ['activity', 'Activity'], ['help', 'Tickets and ideas']].map(([id, label]) => <li key={id}><button aria-current={tab === id && !picked ? 'page' : undefined} onClick={() => { setTab(id); setStudio(null); reload(); }}><span>{label}</span></button></li>)}</ul>
         <div className="foot"><a href="/">Marketing site</a><button style={{ textDecoration: 'underline', textAlign: 'left' }} onClick={async () => { await post('/api/auth/signout'); location.href = '/'; }}>Sign out</button></div>
       </nav>
       <main className="main">
         {!data.billingOn && <div className="banner warn">Stripe is not connected on this copy. New accounts start a free month with no card, and nothing is charged.</div>}
-        {picked ? <Studio a={picked} fonts={data.fonts} run={run} say={say} close={() => setStudio(null)} /> : tab === 'accounts' ? (
+        {picked ? <Studio a={picked} fonts={data.fonts} run={run} say={say} close={() => setStudio(null)} /> : tab === 'help' ? <HelpAdmin run={run} /> : tab === 'accounts' ? (
           <>
             <div className="head"><div><h1>Accounts</h1><p>Every presenter and pub on Yer Up.</p></div><div className="tools"><button className="btn a" onClick={() => setAdding(!adding)}>{adding ? 'Close' : 'Add an account'}</button></div></div>
             {activity?.orders?.some((o: any) => !o.sent_at) && <div className="banner warn">{activity.orders.filter((o: any) => !o.sent_at).length} beer mat order{activity.orders.filter((o: any) => !o.sent_at).length === 1 ? ' is' : 's are'} waiting to be printed. See Activity.</div>}
@@ -64,7 +65,7 @@ export default function Admin() {
                   <div><label className="lab" htmlFor="ne">Their email address</label><input className="field" id="ne" type="email" required value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value })} /></div>
                   <div><label className="lab" htmlFor="nt">Town</label><input className="field" id="nt" maxLength={30} value={nu.town} onChange={(e) => setNu({ ...nu, town: e.target.value })} /></div>
                   <div><label className="lab" htmlFor="nd">Free access for</label><select className="field" id="nd" value={nu.days} onChange={(e) => setNu({ ...nu, days: e.target.value })}><option value="30">30 days</option><option value="90">90 days</option><option value="365">1 year</option><option value="0">No end date</option></select></div>
-                  <div><label className="lab" htmlFor="np">Plan</label><select className="field" id="np" value={nu.plan} onChange={(e) => setNu({ ...nu, plan: e.target.value })}><option value="">Standard: karaoke and requests</option><option value="pro">Pro: adds quiz, bingo, wheel and draw</option><option value="venues">Venues Pro: Pro for up to three sites</option></select></div>
+                  <div><label className="lab" htmlFor="np">Plan</label><select className="field" id="np" value={nu.plan} onChange={(e) => setNu({ ...nu, plan: e.target.value })}><option value="">Standard: karaoke and requests</option><option value="pro">Pro: adds quiz, bingo, wheel and draw</option><option value="venues">Venues Pro: Pro for up to three sites</option><option value="care">Care home: the games, £4.99</option></select></div>
                   <label className="tick full"><input type="checkbox" checked={nu.notify} onChange={(e) => setNu({ ...nu, notify: e.target.checked })} />Email them how to sign in</label>
                   <div className="full"><button className="btn k" type="submit">Add the account</button></div>
                 </form>
@@ -80,7 +81,7 @@ export default function Admin() {
                 <tr key={a.id}>
                   <td><div style={{ display: 'flex', gap: 2, alignItems: 'flex-start', minWidth: 170 }}><span className="dot" style={{ background: a.branded ? a.theme.ground : a.colour, flexShrink: 0, marginTop: 4 }} aria-hidden="true" /><div><b>{a.name}</b><div className="mut small">{a.kind === 'pub' ? 'Pub' : 'Presenter'}{a.town ? ', ' + a.town : ''} · /{a.slug}</div><div className="mut small">{a.emails}</div></div></div></td>
                   <td><span className={'chip ' + CHIP[a.standing.key]}>{a.standing.label}</span>{a.status === 'trial' && !a.hasCard && <div className="mut small">{a.trial_ends_at ? 'until ' + new Date(a.trial_ends_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'no end date'}</div>}{a.kind === 'pub' && (a.branded ? <div className="mut small">Branded</div> : a.branding_paid_at ? <div className="small"><b>Branding paid, design needed</b></div> : null)}</td>
-                  <td><select className="field" style={{ minWidth: 168 }} aria-label={`Plan for ${a.name}`} value={a.plan || (a.pro ? 'pro' : '')} onChange={(e) => { const v = e.target.value; run(() => patch(`/api/admin/accounts/${a.id}`, { plan: v }), `${a.name} is on ${v === 'venues' ? 'Venues Pro' : v === 'pro' ? 'Pro' : 'the standard plan'}.`); }}><option value="">Standard, £4.99</option><option value="pro">Pro, £14.99</option><option value="venues">Venues Pro, £24.99</option></select><div className="mut small">{a.pro ? 'Quiz, bingo, wheel and draw on' : 'Karaoke and requests'}</div></td>
+                  <td><select className="field" style={{ minWidth: 168 }} aria-label={`Plan for ${a.name}`} value={a.plan || (a.pro ? 'pro' : '')} onChange={(e) => { const v = e.target.value; run(() => patch(`/api/admin/accounts/${a.id}`, { plan: v }), `${a.name} is on ${v === 'venues' ? 'Venues Pro' : v === 'pro' ? 'Pro' : v === 'care' ? 'the care home plan' : 'the standard plan'}.`); }}><option value="">Standard, £4.99</option><option value="pro">Pro, £14.99</option><option value="venues">Venues Pro, £24.99</option><option value="care">Care home, £4.99</option></select><div className="mut small">{a.pro ? 'Quiz, bingo, wheel and draw on' : 'Karaoke and requests'}</div></td>
                   <td>{a.billing_interval === 'yearly' ? 'Yearly' : 'Monthly'}<div className="mut small">{a.hasCard ? 'Card on file' : 'No card'}</div></td>
                   <td>{a.tonight || <span className="mut">Closed</span>}</td><td>{num(a.songs)}</td><td>{num(a.req30)}</td>
                   <td><div className="row">

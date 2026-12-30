@@ -32,7 +32,7 @@ admin.get('/api/admin/accounts', wrap(async (req, res) => {
       (select venue from nights n where n.account_id = a.id and n.ended_at is null order by id desc limit 1) as tonight,
       (select string_agg(u.email, ', ') from users u where u.account_id = a.id) as emails
     from accounts a order by a.id desc`);
-  const accounts = rows.map((row) => { const { stripe_customer, stripe_subscription, ...a } = row; return { ...a, hasCard: !!stripe_subscription, standing: standing(row) }; });
+  const accounts = rows.map((row) => { const { stripe_customer, stripe_subscription, race: _race, boxes: _boxes, ...a } = row; return { ...a, hasCard: !!stripe_subscription, standing: standing(row) }; });
   const paying = accounts.filter((a) => a.status === 'active' || a.status === 'pastdue');
   res.json({ accounts, fonts: FONTS, price: PRICE, billingOn: billingOn(), yearly: Math.round(paying.reduce((n, a) => n + (a.billing_interval === 'yearly' ? PRICE.yearly : PRICE.monthly * 12), 0)) });
 }));
@@ -49,7 +49,7 @@ admin.post('/api/admin/accounts', wrap(async (req: any, res) => {
   const a = await one(`insert into accounts (kind, name, host, town, slug, early_bird, status, comp, trial_ends_at)
     values ($1, $2, $3, $4, $5, ${earlyBird()}, 'trial', true, ${days ? "now() + ($6 || ' days')::interval" : 'null'}) returning *`, days ? [kind, name, host, town, slug, String(days)] : [kind, name, host, town, slug]);
   await q('insert into users (account_id, email, is_admin) values ($1, $2, $3)', [a.id, email, adminEmails().includes(email)]);
-  if (['pro', 'venues'].includes(b.plan)) await q('update accounts set plan = $1, pro = true where id = $2', [b.plan, a.id]);
+  if (['pro', 'venues', 'care'].includes(b.plan)) await q('update accounts set plan = $1, pro = true, gameshow = $3 where id = $2', [b.plan, a.id, b.plan === 'care']);   // a care home account opens straight into the games
   let emailed = false;
   if (b.notify) {
     await sendMail(email, 'Your Yer Up account is ready', `An account has been set up for ${name} on Yer Up, the song request page for karaoke and DJ nights.\n\nTo sign in, go to ${APP_URL}/login and enter this email address. We will send you a sign-in link. There is no password.\n\nYour singer page will be at ${APP_URL}/${slug}\n\n${days ? `It is free to use for ${days} days.` : 'It is free to use.'}`).then(() => { emailed = !!process.env.SMTP_HOST; }).catch(() => {});
@@ -66,7 +66,7 @@ admin.patch('/api/admin/accounts/:id', wrap(async (req: any, res) => {
   if (b.noEnd) { await q("update accounts set status = 'trial', comp = true, trial_ends_at = null where id = $1", [a.id]); done.push('free access, no end date'); }
   if ('branded' in b) { await q('update accounts set branded = $1 where id = $2', [!!b.branded, a.id]); done.push('branded ' + !!b.branded); }
   if ('brandingPaid' in b) { await q('update accounts set branding_paid_at = $1 where id = $2', [b.brandingPaid ? new Date() : null, a.id]); done.push('branding paid ' + !!b.brandingPaid); }
-  if (['', 'pro', 'venues'].includes(b.plan)) { await q('update accounts set plan = $1, pro = $2, gameshow = gameshow and $2 where id = $3', [b.plan, b.plan !== '', a.id]); done.push('plan ' + (b.plan || 'standard')); }
+  if (['', 'pro', 'venues', 'care'].includes(b.plan)) { await q('update accounts set plan = $1, pro = $2, gameshow = (gameshow and $2) or $4 where id = $3', [b.plan, b.plan !== '', a.id, b.plan === 'care']); done.push('plan ' + (b.plan || 'standard')); }
   if ('pro' in b) { await q('update accounts set pro = $1, gameshow = gameshow and $1 where id = $2', [!!b.pro, a.id]); done.push('pro ' + !!b.pro); }
   if (b.theme) { await q('update accounts set theme = $1 where id = $2', [JSON.stringify(tidyTheme(b.theme, a.theme)), a.id]); done.push('look updated'); }
   await log(req, 'account', a.id, done.join(', ')); changed(a.id); res.json({ ok: true });

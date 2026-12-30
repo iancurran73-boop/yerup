@@ -1,6 +1,6 @@
 /* Gameshow mode. A dark stage with one light: the account's own colour, coming from above. */
 .gm{--acc:#FF7A5C;--ink:#f6f3ec;--dim:#a39f98;--line:rgba(255,255,255,.14);--ok:#3ddc91;--bad:#ff6b6b;min-height:100dvh;display:flex;flex-direction:column;color:var(--ink);
-  background:radial-gradient(120% 70% at 50% -10%,color-mix(in srgb,var(--acc) 34%,transparent),transparent 62%),#0d0d12;font-family:'Inter Tight',-apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,sans-serif}
+  background:radial-gradient(120% 70% at 50% -10%,color-mix(in srgb,var(--acc) 34%,transparent),transparent 62%),#0d0d12;font-family:'Inter Tight Variable','Inter Tight',-apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,sans-serif}
 .gm *{box-sizing:border-box}
 .gm h1{margin:0;text-wrap:balance;letter-spacing:-.02em;line-height:1.08}
 .gm header{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:16px 20px;font-size:15px}
@@ -31,7 +31,7 @@
 .gm-go:disabled{opacity:.5}
 .gm-q{display:grid;gap:14px;animation:gm-rise .35s both}
 .gm-q h1{font-size:clamp(24px,6.4vw,32px)}
-.gm-pic{width:100%;max-width:300px;border-radius:14px;display:block}
+.gm-pic{width:100%;max-width:300px;max-height:40vh;object-fit:contain;border-radius:14px;display:block}
 .gm-bar{height:8px;border-radius:8px;background:rgba(255,255,255,.12);overflow:hidden}
 .gm-bar i{display:block;height:100%;background:var(--acc);transform-origin:left;animation:gm-drain linear both}
 .gm-pick{display:grid;gap:10px}
@@ -60,7 +60,7 @@
 .gm-code code{color:#12100e;font-size:1em;font-weight:600}
 .gm-ask{display:flex;gap:1.6em;align-items:center;animation:gm-rise .5s both}
 .gm-ask h1{font-size:clamp(2.2em,5vw,4em)}
-.gm-ask .gm-pic{width:min(30vh,22vw);flex:none}
+.gm-ask .gm-pic{width:min(34vh,24vw);max-height:44vh;flex:none}
 .gm-tv .gm-opts{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:.7em}
 .gm-tv .gm-opts li{display:flex;gap:.8em;align-items:baseline;padding:.75em 1em;border-radius:.8em;background:rgba(255,255,255,.07);font-size:1.75em;font-weight:600;animation:gm-rise .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(200ms + var(--i)*120ms)}
 .gm-tv .gm-opts li span{color:var(--acc);font-weight:700}
@@ -172,6 +172,44 @@
 .gm-backs>label{display:flex;align-items:center;gap:10px;font-size:15px}
 .gm-backs>label.off{color:#8a867f}
 .gm-file{cursor:pointer}
+/* music bingo */
+.gm-tunes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.gm-tunes>div{border:1px solid #cfcdc8;border-radius:14px;padding:12px 14px;display:grid;gap:4px}
+.gm-tunes b{font-size:18px;line-height:1.25}
+.gm-tunecheck td{font-size:12px;line-height:1.2;padding:6px 4px;width:20%}
+.gm-claim{align-self:end;padding:10px 0}
+.gm-tunestv{display:grid!important;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr;align-items:center;gap:1.2em 3em}
+.gm-eq{grid-column:1;grid-row:1;display:flex;align-items:flex-end;gap:.6em;height:26vh;justify-content:center}
+.gm-eq i{width:1.6em;height:18%;border-radius:.5em;background:var(--acc,#FF7A5C);opacity:.35}
+.gm-eq i.on{opacity:1;animation:gm-eq calc(.7s + var(--i)*.09s) ease-in-out infinite alternate;animation-delay:calc(var(--i)*-.21s)}
+@keyframes gm-eq{from{height:14%}to{height:100%}}
+.gm-tunesnow{grid-column:1;grid-row:2;text-align:center;align-self:start}
+.gm-gone{grid-column:2;grid-row:1/3;list-style:none;margin:0;padding:0;display:grid;gap:.5em;align-content:center}
+.gm-gone li{display:grid;grid-template-columns:2.2em 1fr;column-gap:.6em;align-items:baseline;padding:.5em .8em;border-radius:.7em;background:rgba(255,255,255,.07);animation:gm-rise .5s both;animation-delay:calc(var(--i,0)*40ms)}
+.gm-gone li span{grid-row:1/3;font-weight:800;color:var(--acc,#FF7A5C);font-size:1.2em}
+.gm-gone li b{font-size:1.25em;line-height:1.15}
+.gm-gone li i{font-style:normal;opacity:.7;grid-column:2}
+.gm-gone.ph{margin-top:14px;font-size:14px;text-align:left}
+.tk-page.tc-page{gap:9mm}
+.tc-card{border:1.5px solid #111;border-radius:4mm;padding:4mm 5mm 3mm;break-inside:avoid}
+.tc-card h1{font-size:15pt;margin:0 0 3mm;display:flex;justify-content:space-between;align-items:baseline}
+.tc-card h1 span{font-size:10pt;font-weight:600}
+.tc-card table{width:100%;border-collapse:collapse;table-layout:fixed}
+.tc-card td{border:1px solid #111;height:19mm;padding:1.5mm;text-align:center;vertical-align:middle;font-size:9.5pt;line-height:1.15;overflow:hidden}
+.tc-card td b{display:block}.tc-card td i{display:block;font-style:normal;font-size:8pt;color:#444;margin-top:.6mm}
+.tc-card p{margin:2mm 0 0;font-size:8pt;color:#444;text-align:right}
+@media (prefers-reduced-motion:reduce){.gm-eq i.on{animation:none;height:60%}}
+/* the host's own quiz questions */
+.gm-own{border:1px solid #cfcdc8;border-radius:14px;padding:12px 16px;margin-top:18px}
+.gm-own summary{cursor:pointer;font-size:16px}
+.gm-own[open] summary{margin-bottom:8px}
+.gm-ownform{display:grid;gap:10px;margin:10px 0 16px}
+.gm-ownform label,.gm-paste{display:grid;gap:4px;font-size:14px;font-weight:600}
+.gm-ownpic{width:64px;height:48px;object-fit:cover;border-radius:8px;border:1px solid #cfcdc8}
+.gm-ownlist{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px;max-height:420px;overflow:auto}
+.gm-ownlist li{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid #e4e2dd;font-size:14px}
+.gm-ownlist li>span{grid-column:2}
+.gm-ownlist img{width:64px;height:48px;object-fit:cover;border-radius:8px;grid-column:1}
 /* the host's side */
 .gm-games{margin:14px 0 10px}
 .gm-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
@@ -185,7 +223,7 @@
 .gm-log summary{cursor:pointer;font-weight:600}
 .gm-log ol{margin:8px 0 0;padding-left:1.4em;display:grid;gap:4px}
 /* printed tickets */
-.tk{font-family:'Inter Tight',system-ui,sans-serif;color:#000;background:#fff;min-height:100vh}
+.tk{font-family:'Inter Tight Variable','Inter Tight',system-ui,sans-serif;color:#000;background:#fff;min-height:100vh}
 .tk-msg{font-family:system-ui,sans-serif;padding:24px}
 .tk-bar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid #ddd;font-size:14px}
 .tk-bar button{font:inherit;font-weight:700;padding:8px 18px;border-radius:999px;border:0;background:#1a1918;color:#fff;cursor:pointer}
@@ -204,10 +242,15 @@
 .gs a{color:inherit}
 .gs h2{margin:0;font-size:clamp(26px,3.4vw,40px);letter-spacing:-.02em;line-height:1.1;text-wrap:balance}
 .gs-nav{position:sticky;top:0;z-index:5;display:flex!important;justify-content:space-between;align-items:center;padding:14px clamp(16px,4vw,48px)!important;background:rgba(13,13,18,.8);backdrop-filter:blur(10px)}
-.gs-brand{font-weight:800;font-size:20px;text-decoration:none}
+.gs-brand{display:inline-flex;align-items:center;gap:10px;min-height:44px;font-weight:800;font-size:20px;text-decoration:none}
+.gs-brand i{width:30px;height:30px;border-radius:9px;background:var(--acc);color:#12100e;display:grid;place-items:center;font-style:normal;font-size:17px}
+.gs .gm-lab{font-size:17px;letter-spacing:0;text-transform:none}
+.gs h1,.gs h2{text-wrap:balance}
+.gs ::selection{background:var(--acc);color:#12100e}
 .gs-nav nav{display:flex;gap:clamp(12px,2.4vw,26px);align-items:center;font-size:15px}
-.gs-nav nav a{text-decoration:none;color:var(--dim)}
-.gs-cta{display:inline-block;background:var(--acc);color:#12100e!important;font-weight:700;text-decoration:none;border-radius:999px;padding:9px 18px}
+.gs-nav nav a{text-decoration:none;color:var(--dim);display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px}
+.gs-nav nav a:hover{color:var(--ink)}
+.gs-cta{display:inline-flex;align-items:center;background:var(--acc);color:#12100e!important;font-weight:700;text-decoration:none;border-radius:999px;padding:9px 18px}
 .gs-cta.big{font-size:18px;padding:14px 26px}
 .gs main{display:block;padding:0}
 .gs-hero{padding:clamp(40px,7vw,90px) clamp(16px,4vw,48px) 0;max-width:1180px;margin:0 auto;display:grid;gap:22px}
@@ -218,6 +261,7 @@
 .gs-shot{margin-top:18px}
 .gs-games{max-width:1180px;margin:0 auto;padding:clamp(48px,8vw,110px) clamp(16px,4vw,48px);display:grid;gap:clamp(48px,7vw,96px)}
 .gs-games article{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,56px);align-items:center}
+.gs-games article.flip{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
 .gs-games article.flip>div{order:2}
 .gs-games ul,.gs-plan ul{margin:18px 0 0;padding:0;list-style:none;display:grid;gap:10px;color:var(--dim);font-size:17px;line-height:1.4}
 .gs-games li,.gs-plan li{padding-left:1.3em;position:relative}
@@ -233,4 +277,31 @@
 .gs-price b{font-size:34px;color:var(--ink);letter-spacing:-.02em}
 .gs-plan ul{font-size:15px}
 .gs-foot{display:flex!important;flex-wrap:wrap;justify-content:space-between;gap:12px;padding:24px clamp(16px,4vw,48px)!important;border-top:1px solid var(--line)}
-@media (max-width:760px){.gs-games article{grid-template-columns:1fr}.gs-games article.flip>div{order:0}.gs-nav nav a:not(.gs-cta):not([href="/login"]){display:none}}
+@media (max-width:760px){.gs-games article,.gs-games article.flip{grid-template-columns:1fr}.gs-games article.flip>div{order:0}.gs-nav nav a:not(.gs-cta):not([href="/login"]){display:none}}
+
+/* The Last Box and the horse race have desks of their own under the mode switch */
+.gm-desk+.banner{margin:18px 0 0}.gm-solo{margin-top:26px}
+/* the horse race on a phone: who has which number */
+.gm-horses{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.gm-horses li{display:grid;grid-template-columns:36px minmax(0,1.2fr) minmax(0,1fr);gap:12px;align-items:center;font-size:17px}
+.gm-horses i{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.gm-horses span{color:var(--dim);text-align:right;overflow-wrap:anywhere}
+/* eight games: the switch wraps on a phone in place of running off the side */
+@media(max-width:820px){.gm-desk .gm-games{display:flex;flex-wrap:wrap;border-radius:24px}}
+/* a race on a phone: tap a runner to pick it, then tap to cheer */
+.gm-horses li{display:block}
+.gm-horses li>button,.gm-horses li>div{font:inherit;color:inherit;width:100%;min-height:58px;text-align:left;display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:center;padding:8px 14px 8px 10px;border-radius:16px;border:2px solid transparent;background:rgba(255,255,255,.07)}
+.gm-horses li>button{cursor:pointer}.gm-horses li>button.mine{border-color:var(--ink);background:rgba(255,255,255,.16)}
+.gm-horses li span{text-align:left;display:grid;gap:1px;color:inherit}.gm-horses small{color:var(--dim);font-size:14px;overflow-wrap:anywhere}
+.gm-dot{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.gm-card p b{color:var(--ink)}
+.gm-stick{position:sticky;bottom:12px;display:grid;z-index:2}.gm-stick .gm-go{box-shadow:0 8px 30px rgba(0,0,0,.6)}
+.gm-cheer{flex:1;display:grid;justify-items:center;align-content:center;gap:16px;text-align:center}
+.gm-cheer p{margin:0;color:var(--dim);font-size:17px}.gm-cheer h1{font-size:30px}
+.gm-cheer button{font:inherit;width:min(74vw,46dvh);aspect-ratio:1;border-radius:50%;border:0;background:var(--h);color:var(--n);display:grid;place-content:center;justify-items:center;gap:4px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;box-shadow:0 10px 0 color-mix(in srgb,var(--h) 60%,#000),0 0 0 1px rgba(255,255,255,.3);transition:transform .08s,box-shadow .08s}
+.gm-cheer button:active{transform:translateY(8px);box-shadow:0 2px 0 color-mix(in srgb,var(--h) 60%,#000),0 0 0 1px rgba(255,255,255,.3)}
+.gm-cheer button b{font-size:min(30vw,18dvh);line-height:.95;font-weight:800;letter-spacing:-.05em;animation:gm-bump .22s cubic-bezier(.2,1.6,.4,1)}.gm-cheer button span{font-size:19px;font-weight:700}
+@keyframes gm-bump{from{transform:scale(1.22)}}
+.gm-result.won{background:var(--h);color:var(--n);animation:gm-win .9s ease-in-out 5 alternate}.gm-result.won p,.gm-result.won p b{color:inherit}.gm-result.won h1{font-size:56px;letter-spacing:-.04em}
+@keyframes gm-win{to{box-shadow:0 0 90px var(--h)}}
+@media(prefers-reduced-motion:reduce){.gm-cheer button b,.gm-result.won{animation:none}}

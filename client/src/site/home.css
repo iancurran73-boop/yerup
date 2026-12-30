@@ -2,12 +2,12 @@ body{margin:0;background:#e3e2df}
 /* Gameshow mode on the home page: four real screens, each a link to the full page. */
 .yu-games{position:relative;z-index:1;padding:7.6cqi 6.9cqi 1cqi;background:var(--ground,#e3e2df)}
 .yu-games-p{max-width:46em;margin:2cqi 0 0;font-size:max(15px,1.15cqi);line-height:1.5;color:var(--ink2,#5f5b57)}
-.yu-games-g{display:grid;grid-template-columns:repeat(5,1fr);gap:1cqi;margin-top:3cqi}
+.yu-games-g{display:grid;grid-template-columns:repeat(4,1fr);gap:1.2cqi;margin-top:3cqi}
 .yu-games-g a{display:grid;gap:.5cqi;align-content:start;text-decoration:none;color:inherit;padding:.9cqi .9cqi 1.5cqi;border-radius:1.9cqi;background:#f5f5f4}
 .yu-games-g img{width:100%;height:auto;display:block;border-radius:1.2cqi;margin-bottom:.5cqi}
 .yu-games-g b{font-size:max(15px,1.25cqi);font-weight:600;letter-spacing:-.02em;padding:0 .6cqi}
 .yu-games-g span{font-size:max(13px,.98cqi);line-height:1.4;color:var(--ink2,#5f5b57);padding:0 .6cqi}
-.yu-games-more{display:inline-block;margin-top:2.2cqi;font-size:max(15px,1.1cqi);font-weight:600;color:inherit;text-underline-offset:.2em}
+.yu-games-more{display:inline-flex;align-items:center;min-height:44px;margin-top:1.4cqi;font-size:max(15px,1.1cqi);font-weight:600;color:inherit;text-underline-offset:.2em}
 @container (max-width:1099.98px){.yu-games-g{grid-template-columns:1fr 1fr;gap:12px}.yu-games-g a{padding:10px 10px 16px;border-radius:18px;gap:6px}.yu-games-g img{border-radius:12px}.yu-games-g b,.yu-games-g span{padding:0 6px}.yu-games-p{font-size:17px;margin-top:18px}.yu-games-more{font-size:17px;margin-top:22px}}
 @container (max-width:619.98px){.yu-games{padding:14cqi 4.1cqi 2cqi}.yu-games-g{grid-template-columns:1fr;margin-top:7cqi}.yu-games-p{font-size:4.2cqi;margin-top:5cqi}}
 

@@ -77,7 +77,7 @@ export default function Singer() {
   const [title, setTitle] = useState(''), [artist, setArtist] = useState(''), [duet, setDuet] = useState(''), [keyChange, setKeyChange] = useState(0), [note, setNote] = useState(''), [play, setPlay] = useState(false);
   const [alerts, setAlerts] = useState<'off' | 'on' | 'none'>('off');
   const audio = useRef<any>(null), lastAlert = useRef(''), lock = useRef<any>(null), pushed = useRef(false);
-  const [name, setName] = useState(store.get('yu_name')), [ask, setAsk] = useState<any>(null), [draft, setDraft] = useState('');
+  const [name, setName] = useState(store.get('yu_name')), [ask, setAsk] = useState<any>(null), [draft, setDraft] = useState(''), [room, setRoom] = useState<any>(null), [code, setCode] = useState('');
   const [toast, setToast] = useState(''), [busy, setBusy] = useState(false);
   const [gone, setGone] = useState<number[]>([]);
   const [carded, setCarded] = useState<number[]>(() => store.get('yu_cards').split(',').map(Number).filter(Boolean));
@@ -158,9 +158,10 @@ export default function Singer() {
     try {
       // sound is only allowed after a tap, so the alert tone is set up here
       try { audio.current ||= new ((window as any).AudioContext || (window as any).webkitAudioContext)(); } catch { /* no sound on this phone */ }
-      await post(base + '/requests', { ...payload, name: who, duet, keyChange, note, play: asPlay }, hdr());
+      await post(base + '/requests', { ...payload, name: who, duet, keyChange, note, play: asPlay, code }, hdr());
+      setCode(''); setRoom(null);
       setQ(''); setTitle(''); setArtist(''); setDuet(''); setKeyChange(0); setNote(''); say(`Sent to ${page.host}.`); await refresh();
-    } catch (e: any) { say(e.message); }
+    } catch (e: any) { if (e.status === 428) setRoom({ payload, who, why: e.message }); else say(e.message); }
     setBusy(false);
   }
   async function cancel(id: number) { try { await post(`${base}/requests/${id}/cancel`, {}, hdr()); say('Request cancelled.'); await refresh(); } catch (e: any) { say(e.message); } }
@@ -300,6 +301,18 @@ export default function Singer() {
           <p className="foot"><a href="/">Powered by Yer Up</a><a href="/privacy">Privacy</a>{name && <button onClick={() => { setDraft(name); setAsk({ rename: true }); }} style={{ textDecoration: 'underline' }}>Singing as {name}</button>}</p>
         </div>
 
+        {room && (
+          <div className="veil" onClick={(e) => { if (e.target === e.currentTarget) setRoom(null); }}>
+            <form className="sheet" onSubmit={(e) => { e.preventDefault(); if (code.length === 3) send(room.payload, room.who); }}>
+              <h2>Tonight’s code</h2>
+              <p>{room.why} It is only asked once.</p>
+              <label htmlFor="rc">3-digit code</label>
+              <input id="rc" autoFocus inputMode="numeric" pattern="[0-9]*" maxLength={3} autoComplete="off" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
+              <button className="btn g wide" type="submit" disabled={code.length !== 3 || busy}>Send my request</button>
+              <button className="text" type="button" onClick={() => setRoom(null)}>Not now</button>
+            </form>
+          </div>
+        )}
         {ask && (
           <div className="veil" onClick={(e) => { if (e.target === e.currentTarget) setAsk(null); }}>
             <form className="sheet" onSubmit={(e) => { e.preventDefault(); const who = draft.trim(); if (!who) return; setName(who); store.set('yu_name', who); const a = ask; setAsk(null); if (!a.rename) send(a, who); }}>

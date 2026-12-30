@@ -10,7 +10,7 @@ export default function Home() {
   useEffect(() => {
     document.title = "Yer Up! Karaoke, quiz and bingo nights from your customers' phones";
     const d = document.querySelector('meta[name="description"]');
-    if (d) d.setAttribute("content", "Yer Up runs pub entertainment from one QR code: karaoke lists and song requests, quizzes, bingo, a prize wheel and a numbers draw on your own TV. From £4.99 a month, first month free.");
+    if (d) d.setAttribute("content", "Yer Up runs pub entertainment from one QR code: karaoke lists and song requests, quizzes, bingo, a prize wheel and a horse race on your own TV. From £4.99 a month, first month free.");
   }, []);
   return (
     <div className="yu-home">
@@ -23,6 +23,7 @@ export default function Home() {
       images={__OWN_PICTURES__ ? "/rota/" : undefined}
       onCta={(what) => {
         if (what === "login") location.href = "/login";
+        else if (what === "Yer Up Pro") location.href = "/gameshow";
         else if (what === "Pub" || what === "Pub, your own look") location.href = "/signup?kind=pub";
         else location.href = "/signup";
       }}

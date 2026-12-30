@@ -1,8 +1,19 @@
 // Checks that need no running server: the rotation rule and what Stripe events do to an account.
 process.env.PGLITE_DIR = 'memory';
+import { createHash } from 'node:crypto';
 import { initDb, q, one } from '../server/db';
 import { sha, whoIs, fairIndex, turns, standing, nudge, setPusher, accept, openNight, songKey, saveSongCounts, topSongs, topArtists, trends, backfillSongCounts, venuesCounted, capacity, ukTime, showTimes, clock, isEmail, clean } from '../server/core';
 import { handleEvent, rewardReferrer } from '../server/billing';
+import { cues, lids, lengthOf } from '../client/src/boxes/show';
+import { LINES } from '../client/src/boxes/lines';
+import { IDEAS, ideas } from '../client/src/boxes/rules';
+import { makeRace } from '../client/src/race/model';
+import { HORSES } from '../client/src/race/horses';
+import { KINDS, SKIES, POINTS, champion, each, list, resultAt, type Kind, type Sky } from '../client/src/race/rules';
+import { BANK } from '../client/src/race/names';
+import { raceForScreen, runnersForPhone } from '../server/race';
+import { closeLoop } from '../client/src/race/horse3d';
+import { AnimationClip, QuaternionKeyframeTrack } from 'three';
 let pass = 0, fail = 0;
 const ok = (c: any, m: string) => { if (c) pass++; else { fail++; console.log('  FAIL:', m); } };
 (async () => {
@@ -123,5 +134,45 @@ const ok = (c: any, m: string) => { if (c) pass++; else { fail++; console.log(' 
   process.env.ADMIN_EMAILS = 'Boss@example.com'; let who: any = await whoIs(bossReq); ok(who.admin && who.acting && who.accountId === a.id, 'an address on the admin list is an admin');
   process.env.ADMIN_EMAILS = 'other@example.com'; who = await whoIs(bossReq); ok(!who.admin && !who.acting && who.accountId === null, 'taken off the list: no longer an admin, nor inside an account they had opened');
   if (listed === undefined) delete process.env.ADMIN_EMAILS; else process.env.ADMIN_EMAILS = listed;
+  // the horse race: the picture must always end the way the server drew it
+  let right = true, same = true, inShot = true, tidy = true, called = true, numbers = true, tight = true, hops = true; const said = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'], kinds = Object.keys(KINDS) as Kind[], skies = Object.keys(SKIES) as Sky[];
+  for (let i = 0; i < 64; i++) {
+    const order = [0, 1, 2, 3, 4, 5, 6, 7]; for (let k = 7; k > 0; k--) { const j = (i * 31 + k * 17) % (k + 1); [order[k], order[j]] = [order[j], order[k]]; }
+    // every runner in every kind of weather, with and without fences, a photo finish and a race night
+    const spec = { seed: i * 7919, order, ms: 45000, kind: kinds[i % 4], sky: skies[(i >> 2) % 4], jumps: i % 32 > 15, photo: i % 2 === 1, race: i % 3, final: i % 7 === 6 }, race = makeRace(spec), end = race.toRace(45000), shown = 45000 + resultAt(spec.photo);
+    if (race.places(end).join() !== order.join() || Math.abs(race.at(order[0], end) - race.distance) > 0.02 || race.places(race.shown(shown - 1).r)[0] !== order[0]) right = false;
+    if (makeRace(spec).at(3, 20) !== race.at(3, 20)) same = false;
+    const calls = [...race.calls].sort((x, y) => x.at - y.at); calls.forEach((c, j) => { const next = calls[j + 1]; if (next && next.at - c.at - c.long < 0) tidy = false; if (c.text.includes('{n}') || kinds.some((k) => BANK[k].some((n) => c.text.includes(n))) || HORSES.some((h) => c.text.includes(h.name))) numbers = false; });
+    const wins = calls.filter((c) => c.text === `Number ${said[order[0]]} wins it!`), from = spec.photo ? shown - 1000 : 45000; if (wins.length !== 1 || wins[0].at < from || wins[0].at > from + 1000 || calls.some((c) => /wins it/.test(c.text) && c !== wins[0])) called = false;
+    if (spec.photo && race.at(order[0], end) - race.at(order[1], end) > 0.1) tight = false; if (spec.photo && race.shown(45000 + 3000).on !== 'photo') tight = false; if (race.shown(shown - 2000).on !== 'replay') tight = false;
+    if (race.fences.length !== (spec.jumps ? 6 : 0)) hops = false; for (const f of race.fences) { let r = 0; while (race.at(order[0], r) < f) r += 0.02; if (race.leap(order[0], r).y < 0.9 || race.leap(order[0], r + 2.5).y > 0) hops = false; } if (race.leap(order[0], end).y > 0) hops = false;
+    for (let t = 0; t <= 45000; t += 500) { const r = race.toRace(t), cam = race.camera(r); if (order.some((h) => Math.abs(race.at(h, r) - cam) > 3.2)) inShot = false; }
+  }
+  ok(right, 'every race finishes in the order that was drawn, on time'); ok(same, 'two screens show the same race'); ok(inShot, 'the whole field stays in shot'); ok(tidy, 'the commentator never talks over himself'); ok(numbers, 'the commentator uses numbers, not names'); ok(called, 'the commentator calls the right winner, and not before the photo has been shown');
+  ok(tight, 'a photo finish is a nose apart, then frozen, then shown again in slow motion'); ok(hops, 'everyone clears every fence, and nobody is in the air on the line');
+  ok(kinds.every((k) => BANK[k].length >= 24 && new Set(BANK[k]).size === BANK[k].length && BANK[k].every((n) => n.length <= 24)), 'each kind of runner has plenty of names, all different');
+  ok(each('£40', 3) === '£13.33' && each('£40', 2) === '£20' && each('£40', 1) === '' && each('A bar tab', 3) === '' && list(['Dave', 'Priya', 'Mo']) === 'Dave, Priya and Mo' && list(['A', 'B', 'C', 'D', 'E']) === 'A, B and 3 more', 'a prize in pounds is shared to the penny, and long lists of names are cut short');
+  { const b = (name: string, points: number, wins: number) => ({ name, points, wins }); ok(champion([b('Dave', 18, 2), b('Mo', 18, 2), b('Zoe', 15, 2)]) === 'Dave and Mo share the night' && champion([b('Dave', 18, 2), b('Mo', 18, 1)]) === 'Dave wins the night' && champion([]) === 'Nobody wins the night', 'a tie at the end of a race night is shared'); }
+  // who is told what, and when; and the points on a race night
+  const N8 = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], hash = (t: string) => createHash('sha256').update('race:' + t).digest('hex').slice(0, 24), card = { title: 'x', prize: '', kind: 'horses', sky: 'day', jumps: false };
+  const ran = (ago: number, more: any = {}) => ({ id: 1, race: { stage: 'running', names: N8, backers: [['Dave', 'Mo'], ['Priya'], [], [], [], [], [], ['Sam']], crowd: [{ id: hash('phone-number-000001'), name: 'Zoe', horse: 0 }, { id: 'x', name: 'dave', horse: 1 }], phones: true, share: true, title: 'T', prize: '£40', cause: '', touched: Date.now(), kind: 'horses', sky: 'day', jumps: false, startAt: Date.now() - ago, seed: 5, order: [0, 1, 2, 3, 4, 5, 6, 7], ms: 45000, photo: true, past: [], night: null, ...more } });
+  const early: any = runnersForPhone(ran(45000 + resultAt(true) - 2000), 'phone-number-000001'), late: any = runnersForPhone(ran(45000 + resultAt(true) + 50), 'phone-number-000001');
+  ok(early.stage === 'running' && early.order === null && !('seed' in early) && late.stage === 'done' && late.order.join() === '0,1,2', 'a phone is told the result only once the TV has shown it, photo finish and all');
+  ok(late.me.horse === 0 && late.me.name === 'Zoe' && late.backers[0].join() === 'Dave,Mo,Zoe' && (runnersForPhone(ran(1000)) as any).me === null && !JSON.stringify(late).includes(hash('phone-number-000001')), 'a phone knows its own pick, everyone on one runner is listed, and no phone ids go out');
+  const night = (at: number) => ({ name: 'N', races: [card, card, card], at, board: [{ name: 'Priya', points: 5, wins: 1 }], ran: at - 1 }), points = (at: number) => (runnersForPhone(ran(90000, { night: night(at) })) as any).board.map((b: any) => `${b.name} ${b.points} ${b.wins}`).join();
+  ok(points(1) === `Dave ${POINTS[0] + POINTS[1]} 1,Priya ${5 + POINTS[1]} 1,Mo 5 1,Zoe 5 1` && points(2) === 'Dave 16 1,Priya 11 1,Mo 10 1,Zoe 10 1', 'points go to everyone on the first three, whatever way they write their name, and count double in the final');
+  ok((runnersForPhone(ran(30000, { night: night(1) })) as any).board === null, 'and not before the race is over');
+  const older: any = raceForScreen({ id: 2, race: { stage: 'lineup', names: N8, backers: ['Dave', '', '', '', '', '', '', ''], prize: '', cause: '', touched: Date.now(), past: [] } }); ok(older.backers[0].join() === 'Dave' && older.kind === 'horses' && older.jumps === false, 'a race saved before this version still opens');
+  // the gallop: the last drawing must lead back into the first, or every leg jumps once a stride
+  const lean = (i: number) => { const a = 0.6 * Math.sin((2 * Math.PI * i) / 24); return [Math.sin(a / 2), 0, 0, Math.cos(a / 2)]; }, open = new AnimationClip('Gallop', 23 / 24, [new QuaternionKeyframeTrack('leg.quaternion', Array.from({ length: 24 }, (_, i) => i / 24), Array.from({ length: 24 }, (_, i) => lean(i)).flat())]);
+  const leg = closeLoop(open).tracks[0], legAt = (i: number) => leg.values[i * 4], steps = Array.from({ length: leg.times.length - 1 }, (_, i) => Math.abs(legAt(i + 1) - legAt(i)));
+  ok(Math.abs(legAt(0) - legAt(leg.times.length - 1)) < 1e-5 && Math.max(...steps) < 0.03 && Math.abs(legAt(18) - lean(6)[0]) < 0.01, 'the gallop joins up and keeps its shape');
+  // the box game: the words, the lid and the lists must agree, whatever happens
+  let spoken = true, apart = true, shows = true; const say = (s: any, n: number) => { const c = cues(s).filter((x) => x.say); if (c.some((x) => !LINES[x.say!])) spoken = false; c.forEach((x, i) => { if (c[i + 1] && c[i + 1].at < x.at + lengthOf(x.say!)) apart = false; }); for (const l of lids(s)) if (l.prize !== (l.box * 5 + 1) % n) shows = false; };
+  for (const n of [6, 7, 12, 19, 22]) { const m = n % 5 ? n : n + 1, base = { title: '', caller: '', player: '', prizes: Array(m).fill('x'), mine: 0, opened: [], toGo: 3, offer: '', refused: [], swapped: false, swap: true, won: '', by: '', bare: false, inside: Array.from({ length: m }, (_, b) => (b * 5 + 1) % m), stage: 'open' };
+    for (let b = 0; b < m; b++) for (let k = 1; k <= 10; k++) { const act = (kind: string) => ({ kind, at: 1, box: b, elapsed: 0 }), shut = Array.from({ length: m }, (_, i) => i).filter((i) => i !== b && i !== (b + 1) % m).map((box) => ({ box, prize: (box * 5 + 1) % m }));
+      say({ ...base, mine: b, act: act('mine'), toGo: k }, m); say({ ...base, mine: (b + 1) % m, opened: [{ box: b, prize: (b * 5 + 1) % m }], act: act('open'), toGo: k }, m); for (const kind of ['start', 'offer', 'no', 'skip', 'taken']) say({ ...base, act: act(kind), toGo: k }, m); say({ ...base, act: act('no'), stage: 'final' }, m); for (const kind of ['last', 'reveal']) say({ ...base, mine: b, opened: shut, stage: 'over', act: act(kind) }, m); } }
+  ok(spoken, 'every line the box game can ask for has been recorded'); ok(apart, 'the box game never talks over itself'); ok(shows, 'a lid only ever shows what is in that box');
+  ok(new Set(ideas(22)).size === 22 && new Set(ideas(6)).size === 6 && ideas(6)[0] === ideas(22)[0] && ideas(6)[5] === ideas(22)[21] && IDEAS.every((p) => p.length <= 40), 'the ready-made prizes run from worst to best with no repeats');
   console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

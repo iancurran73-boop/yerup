@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import { q, one } from './db';
-import { drawEntries, tellWinner, rude, songKey, MODES, listPlay, nowPlaying, tellPlayed, APP_URL, PRICE, MATS, matsOn, isEmail, sendMail, adminEmails, Problem, wrap, clean, guard, standing, billingOn, openNight, endNight, listFor, turns, sungCounts, topSongs, topArtists, trends, venuesCounted, PERIODS, capacity, liveCount, showTimes, clock, accept, changed, listen, inTurn } from './core';
+import { drawEntries, tellWinner, rude, songKey, MODES, listPlay, nowPlaying, tellPlayed, tellMissed, APP_URL, PRICE, MATS, matsOn, isEmail, sendMail, adminEmails, Problem, wrap, clean, guard, standing, billingOn, openNight, endNight, listFor, turns, sungCounts, topSongs, topArtists, trends, venuesCounted, PERIODS, capacity, liveCount, showTimes, clock, accept, changed, listen, inTurn } from './core';
 
 export const portal = Router();
 portal.use('/api/portal', guard('user'));
@@ -14,7 +14,7 @@ portal.get('/api/portal/me', wrap(async (req: any, res) => {
   const songs = await one('select count(*)::int as n, count(*) filter (where enabled)::int as live from songs where account_id = $1', [a.id]);
   const lastImport = await one('select source, format, files, kept, created_at from imports where account_id = $1 order by id desc limit 1', [a.id]);
   const gigs = await q('select * from gigs where account_id = $1 order by id', [a.id]);
-  const { stripe_customer, stripe_subscription, ...safe } = a;
+  const { stripe_customer, stripe_subscription, race: _race, boxes: _boxes, ...safe } = a;   // the games hold what has been drawn, so they have their own routes
   const orders = await q('select id, item, qty, amount, created_at, sent_at from orders where account_id = $1 order by id desc limit 10', [a.id]);
   const refs = await one('select count(*)::int as n, count(referral_rewarded_at)::int as paid from accounts where referred_by = $1', [a.id]);
   res.json({ user: { email: req.user.email, admin: req.user.admin, acting: req.user.acting, owner: req.user.owner }, account: safe, standing: standing(a), billingOn: billingOn(), hasCard: !!stripe_subscription, price: PRICE, mats: matsOn() ? MATS : null, orders, referral: { link: `${APP_URL}/signup?ref=${a.slug}`, signedUp: refs.n, rewarded: refs.paid, freeMonths: a.free_months }, userId: req.user.id, night, songs, lastImport, gigs, url: `${APP_URL}/${a.slug}` });
@@ -32,7 +32,7 @@ portal.post('/api/portal/night/open', wrap(async (req: any, res) => {
     const venue = gig ? gig.venue : a.kind === 'pub' ? a.name : clean(req.body.venue, 40), town = gig ? gig.town : a.kind === 'pub' ? a.town : clean(req.body.town, 30);
     const t = showTimes(req.body.starts, req.body.ends);
     const practice = !!req.body.practice, mode = MODES.includes(req.body.mode) ? req.body.mode : 'karaoke';
-    night = await one('insert into nights (account_id, venue, town, until, starts_at, ends_at, practice, mode) values ($1, $2, $3, $4, $5, $6, $7, $8) returning *',
+    night = await one(`insert into nights (account_id, venue, town, until, starts_at, ends_at, practice, mode, code) values ($1, $2, $3, $4, $5, $6, $7, $8, '${crypto.randomInt(100, 1000)}') returning *`,
       [a.id, practice ? 'Practice night' : venue, practice ? '' : town, t.ends ? clock(t.ends) : gig ? gig.ends : clean(req.body.until, 12), t.ends ? t.starts || new Date() : null, t.ends, practice, mode]);
     await q('update accounts set last_active_at = now() where id = $1', [a.id]);
   }
@@ -70,10 +70,11 @@ portal.get('/api/portal/desk', wrap(async (req: any, res) => {
     night: nightOut, capacity: capacity(a, night, await liveCount(night.id)),
     undo: u && Date.now() - Number(u.at) < UNDO_MS ? { label: u.label, secs: Math.ceil((UNDO_MS - (Date.now() - Number(u.at))) / 1000) } : null,
     pending: pending.map((r) => ({ id: r.id, singerId: r.singer_id, who: r.who, title: r.title, artist: r.artist, duet: r.duet, keyChange: r.key_change, onList: !!r.song_id, note: r.note, at: r.created_at, same: same(r), play: r.play })),
+    roomCode: a.room_check && night ? night.code : '',
     draw: a.draw_on ? { prize: a.draw_prize, entries: entries.length, people: new Set(entries.map((e) => e.k)).size, left: new Set(entries.filter((e) => !out.includes(e.k)).map((e) => e.k)).size, winner: dr?.who || '', drawn: past.length } : null,
     plays: plays.map((r) => ({ id: r.id, who: r.who, title: r.title, artist: r.artist, note: r.note })),
     playing: on ? { title: on.title, artist: on.artist, who: on.who, note: on.note } : null,
-    queue: queue.map((r, i) => ({ id: r.id, who: r.who, title: r.title, artist: r.artist, duet: r.duet, keyChange: r.key_change, note: r.note, singing: r.status === 'singing', turn: t[i] })),
+    queue: queue.map((r, i) => ({ id: r.id, who: r.who, title: r.title, artist: r.artist, duet: r.duet, keyChange: r.key_change, note: r.note, singing: r.status === 'singing', turn: t[i], misses: r.misses || 0 })),
   });
 }));
 
@@ -86,13 +87,13 @@ async function act(req: any, fn: (a: any, night: any) => Promise<any>) {
 /* One step back. Before a call that cannot be seen coming (next singer, remove, decline) the rows it touches are kept for a minute. */
 const UNDO_MS = 60000;
 async function keep(night: any, label: string, ids: number[], declined = 0) {
-  const rows = ids.length ? await q('select id, status, why, ord, decided_at from requests where id = any($1::int[])', [ids]) : [];
+  const rows = ids.length ? await q('select id, status, why, ord, decided_at, misses from requests where id = any($1::int[])', [ids]) : [];
   await q('update nights set undo = $1 where id = $2', [JSON.stringify({ label, at: Date.now(), rows, declined }), night.id]);
 }
 portal.post('/api/portal/undo', wrap(async (req: any, res) => {
   const label = await act(req, async (a, n) => {
     const u = n.undo; if (!u || Date.now() - Number(u.at) >= UNDO_MS) throw new Problem(409, 'There is nothing to undo now.');
-    for (const r of u.rows || []) await q('update requests set status = $1, why = $2, ord = $3, decided_at = $4 where id = $5 and night_id = $6', [r.status, r.why, r.ord, r.decided_at, r.id, n.id]);
+    for (const r of u.rows || []) await q('update requests set status = $1, why = $2, ord = $3, decided_at = $4, misses = $7 where id = $5 and night_id = $6', [r.status, r.why, r.ord, r.decided_at, r.id, n.id, r.misses || 0]);
     if (u.declined) await q('update nights set declined = greatest(0, declined - $1) where id = $2', [u.declined, n.id]);
     await q('update nights set undo = null where id = $1', [n.id]);
     return u.label;
@@ -179,6 +180,25 @@ portal.post('/api/portal/next', wrap(async (req: any, res) => {
   });
   res.json({ ok: true });
 }));
+/* A no-show: the singer was called and is not there. The first time they drop two places and are told; the second time they come off the list. */
+portal.post('/api/portal/requests/:id/noshow', wrap(async (req: any, res) => {
+  let out = { dropped: false, who: '' }, tell: any = null;
+  const a = await acct(req);
+  await act(req, async (_a, n) => {
+    const r = await mine(n, req.params.id, ['singing']), waiting = (await listFor(n.id)).filter((x) => x.id !== r.id);
+    out.who = r.who;
+    await keep(n, `Marked ${r.who} as a no-show`, [r.id, ...waiting.map((x) => x.id)]);
+    if (r.misses >= 1) { await q("update requests set status = 'removed', why = 'noshow', decided_at = now() where id = $1", [r.id]); out.dropped = true; }
+    else {
+      const order = [...waiting.slice(0, 2), r, ...waiting.slice(2)], ords = [r, ...waiting].map((x) => Number(x.ord)).sort((x, y) => x - y);
+      for (let i = 0; i < order.length; i++) await q("update requests set ord = $1 where id = $2", [ords[i], order[i].id]);
+      await q("update requests set status = 'queued', misses = misses + 1, nudged = '' where id = $1", [r.id]); tell = r;
+    }
+    if (waiting[0]) await q("update requests set status = 'singing' where id = $1", [waiting[0].id]);
+  });
+  if (tell) tellMissed(a, tell).catch(() => {});
+  res.json({ ok: true, ...out });
+}));
 /* A walk-up: someone without a phone, added by the host. */
 portal.post('/api/portal/requests', wrap(async (req: any, res) => {
   const who = clean(req.body.who, 30), title = clean(req.body.title, 80);
@@ -248,6 +268,7 @@ portal.patch('/api/portal/settings', wrap(async (req: any, res) => {
   if ('fair' in b) set.fair = !!b.fair;
   if ('dedications' in b) set.dedications = !!b.dedications;
   if ('drawOn' in b) set.draw_on = !!b.drawOn;
+  if ('roomCheck' in b) set.room_check = !!b.roomCheck;
   if ('drawPer' in b) set.draw_per = b.drawPer === 'person' ? 'person' : 'song';
   if ('drawCap' in b) set.draw_cap = Math.max(0, Math.min(10, id(b.drawCap)));
   if ('drawShow' in b) set.draw_show = !!b.drawShow;
@@ -325,6 +346,7 @@ portal.delete('/api/portal/people/:id', wrap(async (req: any, res) => {
 export function tidyPoster(p: any, old: any = {}) {
   const hex = (v: any, d: string) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);
   return {
+    kicker: clean(p.kicker ?? old.kicker ?? '', 24),
     headline: clean(p.headline ?? old.headline ?? '', 28),
     message: clean(p.message ?? old.message ?? '', 90),
     venue: clean(p.venue ?? old.venue ?? '', 40),

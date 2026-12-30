@@ -16,3 +16,16 @@ self.addEventListener('notificationclick', (e) => {
     return self.clients.openWindow(url);
   }));
 });
+
+/* The host's desk without a connection: keep the portal page and the app's files, so a refresh while the wifi is down still opens the desk.
+   The page is always fetched fresh when there is a connection; the kept copy is only used when the fetch fails. */
+const KEEP = 'yu-desk-v1';
+self.addEventListener('fetch', (e) => {
+  const req = e.request, url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (req.mode === 'navigate' && url.pathname === '/portal' && !url.search) {
+    e.respondWith(fetch(req).then((res) => { if (res.ok) { const copy = res.clone(); caches.open(KEEP).then((c) => c.put('/portal', copy)); } return res; }).catch(() => caches.match('/portal').then((hit) => hit || Response.error())));
+  } else if (url.pathname.startsWith('/assets/')) {
+    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => { if (res.ok) { const copy = res.clone(); caches.open(KEEP).then((c) => c.put(req, copy)); } return res; })));
+  }
+});

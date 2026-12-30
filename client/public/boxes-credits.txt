@@ -1,0 +1,22 @@
+The box game on Yer Up uses work by these people.
+
+PICTURES
+
+"Dark Wood" by Dario Barresi, Dimitrios Savva and Rico Cilliers, Poly Haven, CC0. https://polyhaven.com/a/dark_wood
+"Oak Veneer 01" by Jenelle van Heerden, Poly Haven, CC0. https://polyhaven.com/a/oak_veneer_01
+"Factory Brick" from Poly Haven, CC0. https://polyhaven.com/a/factory_brick
+The boxes, the bar, the bottles and the bell were modelled for Yer Up.
+
+SOUND
+
+host.mp3   Computer-generated speech, made for Yer Up with Pocket TTS by Kyutai (CC BY 4.0, https://huggingface.co/kyutai/pocket-tts). The voice is modelled on a northern English volunteer in "Crowdsourced high-quality UK and Ireland English Dialect speech data set" by Google (CC BY-SA 4.0, https://www.openslr.org/83/). Changes: new sentences made, sped up and levelled.
+   https://creativecommons.org/licenses/by/4.0/ and https://creativecommons.org/licenses/by-sa/4.0/
+murmur.mp3   "Norwegian football match/soccer game ambience" by habbis92, CC0, https://freesound.org/s/206003/ and "noise#01" by huubjeroen, CC0, https://freesound.org/s/39733/
+applause.mp3   "crowd cheering and clapping" by NobodyYouKnowOf, CC0. https://freesound.org/s/410868/
+gasp.mp3   "CRWDReac_Crowd Gasping In Surprise, Voiced 02" by ShangusBurger, CC0. https://freesound.org/s/764320/
+groan.mp3   "crowd 'oh' - disappointed" by mrrap4food, CC0. https://freesound.org/s/619007/
+ooh.mp3   "Group Ooh 2" by CHallSmith, CC0. https://freesound.org/s/870651/
+cheer.mp3   "Goal!" by blaukreuz, CC0. https://freesound.org/s/189821/
+
+CC0: https://creativecommons.org/publicdomain/zero/1.0/
+The bell, the latch, the heartbeat and the low note are made in the browser (sound.ts).

@@ -1,5 +1,5 @@
 body{margin:0;background:#e3e2df}
-.legal{min-height:100vh;color:#1a1918;font-family:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:17px;line-height:1.55;-webkit-font-smoothing:antialiased}
+.legal{min-height:100vh;color:#1a1918;font-family:"Geist Variable","Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:17px;line-height:1.55;-webkit-font-smoothing:antialiased}
 .legal header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;max-width:1040px;margin:0 auto;padding:22px 24px}
 .legal .brand{display:inline-flex;align-items:center;gap:10px;font-size:20px;font-weight:500;letter-spacing:-.03em;color:inherit;text-decoration:none}
 .legal .brand svg{width:26px;height:26px}

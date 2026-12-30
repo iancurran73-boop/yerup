@@ -4,7 +4,7 @@ import './legal.css';
 /* DRAFTS. These pages were written to match how the product works, not by a solicitor.
    Read them, change anything that is not true for you, and have them checked before you take money. */
 
-const UPDATED = '22 December 2026';
+const UPDATED = '26 December 2026';
 const CONTACT = 'hello@yerup.co.uk';
 
 function Privacy() {
@@ -24,6 +24,8 @@ function Privacy() {
       <p>A dedication is shown only to the host, to read out. It is deleted with your request when the night ends.</p>
       <p>After you sing, the page may offer a picture to post, naming your song and the venue. It is drawn on your own phone and is not sent to us or to the host. Nobody sees it unless you share it yourself.</p>
       <p>The venue's screen shows the names of the singer at the mic and the next few in the list, the same names every singer's page shows.</p>
+      <p>If the host runs a race, the name you pick a runner with, or that the host types in for you, shows on the venue's screen and to other people on the race page. On a race night it also shows on the leaderboard, with your points. We keep a scrambled form of your phone's random number with it, so the page knows which runner is yours. All of it is deleted when the host closes the race or ends the night, and within a day at most. We do not take or hold any money for a race. The race uses other people's pictures and recordings, listed in <a href="/race-credits.txt">race credits</a>.</p>
+      <p>If the host plays The Last Box and types in a player's name, that name shows on the venue's screen. It is deleted when the host closes the game or ends the night, and within a day at most. The prizes are only words the host types: we do not supply or hold them. The recordings and pictures used are listed in <a href="/boxes-credits.txt">The Last Box credits</a>.</p>
       <p>After a night we keep its numbers for the host: how many requests and singers there were, the busiest hour, and how many times each song title and artist was asked for. A song the host did not have is also kept by title, so they can get it. Song titles and counts from every venue are added together into a list of the most asked-for songs across Yer Up, which other hosts can see once at least three venues are in it. None of this holds any names.</p>
       <p>The singer page sets no advertising or tracking cookies.</p>
 
@@ -52,7 +54,7 @@ function Privacy() {
         <li>Hetzner Online GmbH hosts the service.</li>
         <li>Stripe takes the payments.</li>
         <li>Our email provider sends the sign-in links.</li>
-        <li>Fonts on these pages are loaded from Google Fonts, which sees your IP address when it sends them.</li>
+        <li>Fonts are sent from our own server. The one exception is a pub that has paid for its own look: its typeface is loaded from Google Fonts, which sees your IP address when it sends it.</li>
       </ul>
       <p>We do not sell personal information and we do not use it for advertising.</p>
 
@@ -131,13 +133,6 @@ function Terms() {
 export default function Legal({ page }: { page?: string }) {
   const terms = page ? page === 'terms' : location.pathname.startsWith('/terms');
   useEffect(() => { document.title = (terms ? 'Terms' : 'Privacy') + ' · Yer Up'; }, [terms]);
-  // The typeface is added as a link, so the page still shows (in the system typeface) on a network that blocks Google Fonts.
-  useEffect(() => {
-    const link = document.createElement('link');
-    link.rel = 'stylesheet'; link.href = 'https://fonts.googleapis.com/css2?family=Geist:wght@300..700&display=swap';
-    document.head.appendChild(link);
-    return () => link.remove();
-  }, []);
   return (
     <div className="legal">
       <header>

@@ -1,0 +1,6 @@
+/* The three typefaces, served from our own server (SIL Open Font Licence, from the Fontsource packages).
+   Nothing is fetched from Google for the standard look, and the offline desk keeps its typeface.
+   A pub's own bespoke typeface is still loaded from Google Fonts by name: see Singer.tsx and Portal.tsx. */
+@import '@fontsource-variable/inter-tight/wght.css';
+@import '@fontsource-variable/geist/wght.css';
+@import '@fontsource-variable/geist-mono/wght.css';

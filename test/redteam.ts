@@ -139,6 +139,24 @@ const linkFor = async (c: any, email: string) => (await c.post('/api/auth/reques
   const served = good.j?.logo ? await fetch(B + good.j.logo) : null;
   ok(good.s === 200 && served?.status === 200 && /default-src 'none'/.test(served.headers.get('content-security-policy') || '') && served.headers.get('x-content-type-options') === 'nosniff', 'an uploaded logo is served locked down, so it could not run script even if one slipped through');
 
+  /* ---------- the race: picking and cheering from a phone ---------- */
+  await boss.patch(`/api/admin/accounts/${annMe.account.id}`, { plan: 'pro' }); await ann.post('/api/portal/game/mode', { gameshow: true }); await ann.post('/api/portal/show/pick', { game: 'race' }); await ann.post('/api/portal/race/open', {});
+  const RP = '/api/p/ann-sings/race/pick', RC = '/api/p/ann-sings/race/cheer', onTv = async () => (await anon.get('/api/p/ann-sings/screen')).j.race;
+  ok((await anon.post(RP, { name: 'Eve', horse: 1 })).s === 400 && (await anon.post(RP, { name: 'Eve', horse: 1 }, { 'x-singer': '../../etc' })).s === 400 && (await anon.post('/api/p/the-rival-arms/race/pick', { name: 'Eve', horse: 1 }, tok('eve'))).s === 409, 'a pick needs a phone of its own and a race that is on');
+  let daft = 0; for (const horse of [-1, 8, 1.5, '1', null, [1], {}, 'constructor', 1e99]) if ((await anon.post(RP, { name: 'Eve', horse }, tok('eve'))).s !== 400) daft++; for (const name of ['', '   ', '\u200b', {}, []]) if ((await anon.post(RP, { name, horse: 1 }, tok('eve'))).s >= 500) daft++;
+  ok(daft === 0 && (await onTv()).backers.flat().every((n: string) => typeof n === 'string'), 'a runner that does not exist, or a name that is not one, is refused and never crashes the server');
+  await anon.post(RP, { name: 'x'.repeat(5000), horse: 2 }, tok('long')); await anon.post(RP, { name: 'A,B,C,D', horse: 3 }, tok('comma')); const bk = (await onTv()).backers;
+  ok(bk[2].join('').length <= 24 && bk[3].length === 1 && !bk[3][0].includes(','), 'one phone is one short name on one runner, however it is typed');
+  const inside = (await ann.get('/api/portal/race')).j, seenBy = JSON.stringify((await anon.get('/api/p/ann-sings/show', tok('eve'))).j) + JSON.stringify(await onTv()); ok(inside.crowd.length >= 2 && inside.crowd.every((c: any) => !seenBy.includes(c.id) && !tok('long')['x-singer'].includes(c.id)), 'phone ids are not given out, and the desk only sees a hash of them');
+  ok((await bob.post('/api/portal/race/drop', { id: inside.crowd[0].id })).s >= 400 && (await anon.post('/api/portal/race/drop', { id: inside.crowd[0].id })).s === 401 && (await ann.get('/api/portal/race')).j.crowd.length === inside.crowd.length, 'only the host can take a name off');
+  ok((await anon.post(RC, { horse: 1, n: 5 }, tok('eve'))).j.ok === false, 'nobody can cheer before the off'); await ann.post('/api/portal/race/start');
+  ok((await anon.post(RP, { name: 'Late', horse: 1 }, tok('late1'))).s === 409, 'nobody can pick after the off');
+  const drawnOrder = (await onTv()).order.join(), flood = await Promise.all(Array.from({ length: 60 }, () => anon.post(RC, { horse: 1, n: 1e9 }, tok('eve')))); let wrong = 0; for (const n of [-50, 'NaN', null, 1e99, {}]) if ((await anon.post(RC, { horse: 2, n }, tok('z' + n))).s >= 500) wrong++;
+  const ch = (await onTv()).cheers; ok(wrong === 0 && ch[1] <= 720 && flood.some((r) => r.j.ok) && ch.every((n: number) => n >= 0 && Number.isFinite(n)) && (await onTv()).order.join() === drawnOrder, 'one phone cannot flood the cheer meter, make it go backwards or touch the result');
+  const secret = JSON.stringify((await anon.get('/api/p/ann-sings/show', tok('eve'))).j) + JSON.stringify((await ann.get('/api/portal/race')).j); ok(!/"seed"/.test(secret) && /"order":null/.test(secret) && !/"photo"/.test(secret), 'nor can it, or the desk, find out who wins while the race is on');
+  ok((await ann.post('/api/portal/race/night', { races: 'x'.repeat(3000) })).s < 500, 'a race night that makes no sense is refused'); await ann.post('/api/portal/race/close'); const huge = await ann.post('/api/portal/race/night', { name: 'n'.repeat(5000), races: Array.from({ length: 60 }, () => ({ title: 't'.repeat(500), kind: '__proto__', prize: 'p'.repeat(500) })) });
+  ok(huge.s === 200 && huge.j.night.races.length === 8 && JSON.stringify(huge.j).length < 9000, 'and an enormous one is cut down to size'); await ann.post('/api/portal/night/end'); ok(!JSON.stringify((await ann.get('/api/portal/race')).j).includes('A B C D'), 'names from phones go when the night ends');
+
   /* ---------- 10. an account that is switched off stays off ---------- */
   await boss.patch(`/api/admin/accounts/${bobMe.account.id}`, { status: 'suspended' });
   ok((await anon.post('/api/p/the-rival-arms/requests', { name: 'Late', title: 'Song' }, tok('late'))).s === 409 && (await anon.get('/api/p/the-rival-arms')).j.open === false, 'a suspended account takes no requests');
