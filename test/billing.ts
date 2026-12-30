@@ -76,6 +76,7 @@ const PLAN = '/api/portal/billing/plan', PAY = '/api/portal/billing/checkout';
   const ps = await pay(pia, 'sub_pia', 'price_pro'); m = await me(pia);
   ok(m.account.pro && m.account.plan === 'pro' && m.account.pro_billed && m.standing.key === 'trial', 'paying for Pro switches the games on');
   ok((await pia.get('/api/portal/game')).j.pro === true, 'the games tab opens');
+  ok((await pia.post('/api/portal/race/open')).s === 200, 'and so do the races');
   ok((await pia.post(PAY, { plan: 'pro' })).s === 400, 'a second subscription cannot be bought on top of the first');
 
   // up and down on the free month
@@ -88,7 +89,9 @@ const PLAN = '/api/portal/billing/plan', PAY = '/api/portal/billing/checkout';
   ok(c['items[0][price]'] === 'price_pro' && c.trial_end === String(ends) && c.proration_behavior === 'none', 'the free month keeps its end date and nothing is billed');
   let before = calls.length; await kaz.post(PLAN, { plan: 'pro' }); ok(calls.length === before, 'pressing it twice changes nothing');
   await kaz.post('/api/portal/game/mode', { gameshow: true });
+  await kaz.post('/api/portal/game/pick', { game: 'race' });
   ok((await kaz.post(PLAN, { plan: 'standard' })).s === 200, 'leaving Pro works'); m = await me(kaz);
+  ok((await kaz.post('/api/portal/race/open')).s === 403, 'and no race can be opened');
   ok(!m.account.pro && !m.account.gameshow && m.account.plan === '' && m.standing.ok, 'the games go, the code is back on requests, and the account runs on');
 
   // once paying
