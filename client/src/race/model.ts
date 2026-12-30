@@ -1,6 +1,6 @@
 // How a race is run. The finishing order is drawn by the server before the off; this file only decides how the horses
 // get there. Everything comes from the seed, so every screen showing the race shows the same one, even after a reload.
-import { say, type Said } from './caller';
+import { louder, say, type Said } from './caller';
 
 export type Call = Said & { at: number };   // at: when it starts, in ms from the off
 
@@ -72,27 +72,37 @@ export function makeRace({ seed, order, ms }: RaceSpec) {
   function commentary(): Call[] {
     const dice = rng(seed + 7919), out: Call[] = [], add = (at: number, said: Said) => { out.push({ at, ...said }); return said.long; };
     const now = (clock: number) => places(toRace(clock)), apart = (clock: number, a: number, b: number) => Math.abs(at(a, toRace(clock)) - at(b, toRace(clock)));
-    add(-LEAD_IN + 100, say('stalls')); add(-2700, say('quiet')); add(0, say('off'));
-    let clock = 3000, front = -1, half = false, turned = false, last = -1; const end = ms - 6450;
+    const some = (...of: Said[]) => of[Math.floor(dice() * of.length)];
+    add(-LEAD_IN + 100, some(say('stalls'), say('loaded'))); add(-2700, some(say('quiet'), say('pints'))); add(0, say('off')); add(1350, say('even'));
+    let clock = 3100, front = -1, second = -1, half = false, turned = false, cheer = false; const end = ms - 6900, used: string[] = [], once = new Set<string>();
     while (clock < end) {
-      const p = now(clock), leads = (long: number) => now(clock + long * 0.8)[0] === p[0]; let said: Said;
-      if (!half && clock > ms * 0.47) { half = true; said = say(['half', p[0]], ['from', p[1]]); front = p[0]; }
-      else if (!turned && clock > ms * 0.69) { turned = true; said = say(['turn', p[0]], ['but', p[2]]); front = p[0]; }
+      // what is true now: who leads, how far ahead they are, and who has come through the field in the last few seconds
+      const p = now(clock), before = now(Math.max(1500, clock - 4500)), late = smooth(0.55, 0.97, clock / ms), lift = (s: Said) => louder(s, 1 + 0.05 * late), leads = (long: number) => now(clock + long * 0.8)[0] === p[0];
+      const gap = apart(clock, p[0], p[1]), mover = p.slice(0, 5).find((h, i) => i > 0 && before.indexOf(h) - i >= 3) ?? -1, back = p[n - 1]; let said: Said;
+      if (!half && clock > ms * 0.47) { half = true; said = lift(say(['half', p[0]], ['from', p[1]])); }
+      else if (!turned && clock > ms * 0.69) { turned = true; said = lift(say(['turn', p[0]], ['but', p[2]])); }
+      else if (turned && !cheer) { cheer = true; said = lift(some(say('noise'), say('crowd'))); }
       else {
-        const back = p[n - 1], fresh: [number, () => Said][] = p[0] !== front && front >= 0
-          ? [[0, () => say(['front', p[0]])], [1, () => say(['new', p[0]])], [2, () => say(['here', p[0]], ['past', p[1]])], [3, () => say(['takes', p[0]], ['from', p[1]])]]
-          : [[4, () => say(['still', p[0]], ['chase', p[1]])], [5, () => say(['todo', back])], [6, () => say(['creep', p[2]])], [7, () => say(['one', p[0]], ['two', p[1]], ['then', p[2]])], [8, () => say(['between', p[0]], ['and', p[1]])]];
-        const can = fresh.filter(([id, make]) => id !== last && (id !== 4 || leads(make().long)) && (id !== 8 || apart(clock, p[0], p[1]) < 0.7) && (id !== 5 || clock < ms * 0.65) && clock + make().long < end + 200); if (!can.length) break;
-        const [id, make] = can[Math.floor(dice() * can.length)];
-        last = id; said = make(); front = p[0];
+        const all: [string, boolean, () => Said][] = p[0] !== front && front >= 0
+          ? [['front', true, () => say(['front', p[0]])], ['new', true, () => say(['new', p[0]])], ['here', true, () => say(['here', p[0]], ['past', p[1]])], ['takes', true, () => say(['takes', p[0]], ['from', p[1]])], ['hit', true, () => say(['hit', p[0]])], ['now', true, () => say(['now', p[0]], ['from', p[1]])]]
+          : [['still', true, () => say(['still', p[0]], ['chase', p[1]])], ['hang', p[1] === second && gap < 0.8, () => say(['hang', p[1]])], ['clear', gap > 0.95, () => say(['clear', p[0]])], ['order', true, () => say(['one', p[0]], ['two', p[1]], ['then', p[2]])], ['between', gap < 0.7, () => say(['between', p[0]], ['and', p[1]])],
+            ['creep', before.indexOf(p[2]) > 2, () => say(['creep', p[2]])], ['run', mover >= 0, () => say(['run', mover])], ['ground', mover >= 0, () => say(['ground', mover])], ['flying', mover >= 0 && clock > ms * 0.6, () => say(['flying', mover])],
+            ['todo', clock < ms * 0.65, () => say(['todo', back])], ['pint', clock < ms * 0.6 && clock > ms * 0.2, () => say(['pint', back])], ['rear', clock < ms * 0.65, () => say(['rear', back])],
+            ['blanket', apart(clock, p[0], p[4]) < 1.5, () => say('blanket')], ['anyone', apart(clock, p[0], p[4]) < 1.9 && clock > ms * 0.3, () => say('anyone')], ['what', clock > ms * 0.55, () => say('what')]];
+        const RARE = ['pint', 'blanket', 'anyone', 'what', 'rear', 'todo'], can = all.filter(([id, ok, make]) => ok && !used.slice(-4).includes(id) && !once.has(id) && ((id !== 'still' && id !== 'clear') || leads(make().long)) && clock + make().long < end + 200); if (!can.length) { clock += 300; continue; }
+        // somebody coming through the field is the story, so that is told first
+        const story = can.filter(([id]) => ['run', 'ground', 'flying', 'creep', 'pint'].includes(id)), [id, , make] = story.length && dice() < 0.6 ? story[Math.floor(dice() * story.length)] : can[Math.floor(dice() * can.length)];
+        used.push(id); if (RARE.includes(id)) once.add(id); said = lift(make());
       }
+      front = p[0]; second = p[1];
       if (clock + said.long > end + 200) break;
-      clock += add(clock, said) + 260 + dice() * 420;
+      clock += add(clock, said) + (240 + dice() * 380) * (1 - 0.6 * late);
     }
-    const f = now(ms - 6200), close = apart(ms - 4500, f[0], f[1]) < 0.9, z = now(ms - 2300);
-    add(ms - 6200, say(['final', f[0]], [close ? 'neck' : 'but', f[1]]));
-    add(ms - 2700, say(['shout', z[0]], ['shout', z[1]])); add(ms - 920, say('line')); add(ms + 60, say(['wins', order[0]]));
-    add(ms + RESULT_AT + 500, say(['winner', order[0]], ['second', order[1]], ['third', order[2]]));
+    const f = now(ms - 6600), close = apart(ms - 4500, f[0], f[1]) < 0.9, z = now(ms - 2300), roar = louder(say(['goon', z[0]], ['goon', z[1]]), 1.06);
+    add(ms - 6600, louder(say(['final', f[0]], [close ? 'neck' : 'but', f[1]]), 1.04));
+    if (roar.long < 2650 && dice() < 0.5) add(ms - 2700, roar); else { add(ms - 2700, louder(say(['shout', z[0]], ['shout', z[1]]), 1.04)); add(ms - 920, say('line')); }
+    add(ms + 60, say(['wins', order[0]])); add(ms + 1750, say(apart(ms, order[0], order[1]) < 0.3 ? 'close' : 'finish'));
+    const read = say(['winner', order[0]], ['second', order[1]], ['third', order[2]]); add(ms + RESULT_AT + 500, read); add(ms + RESULT_AT + 1300 + read.long, say(['drinks', order[0]]));
     return out;
   }
 }

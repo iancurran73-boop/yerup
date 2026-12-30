@@ -39,8 +39,8 @@ export class RaceSound {
   }
   wake() { this.ac.resume().catch(() => {}); }
   get on() { return this.ac.state === 'running'; }
-  private play(name: Name, to: AudioNode, loud: number, at = 0, from = 0, long?: number) {
-    const b = ready[name]; if (!b) return false; const s = this.ac.createBufferSource(), g = this.ac.createGain(); s.buffer = b; g.gain.value = loud; s.connect(g); g.connect(to); s.start(this.ac.currentTime + at, from, long); this.shots.add(s); s.onended = () => { this.shots.delete(s); g.disconnect(); }; return true;
+  private play(name: Name, to: AudioNode, loud: number, at = 0, from = 0, long?: number, rate = 1) {
+    const b = ready[name]; if (!b) return false; const s = this.ac.createBufferSource(), g = this.ac.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = loud; s.connect(g); g.connect(to); s.start(this.ac.currentTime + at, from, long); this.shots.add(s); s.onended = () => { this.shots.delete(s); g.disconnect(); }; return true;
   }
   private loop(name: keyof typeof LOOPS, loud: number, ease: number, rate = 1) {
     let l = this.loops[name];
@@ -59,7 +59,7 @@ export class RaceSound {
   tick(clock: number, race: Pick<Race, 'ms' | 'calls'>, rate: number) {
     if (!this.on) return; const { ms, calls } = race, t = this.ac.currentTime, near = Math.min(1, Math.max(0, clock / ms)), last = Math.min(1, Math.max(0, (clock - ms * 0.72) / (ms * 0.28))), after = clock - ms;
     // the commentator. A line that should have started a while ago is left out rather than said late.
-    calls.forEach((c, i) => { if (clock >= c.at && clock < c.at + 450) this.once('say' + i, () => { let at = 0; for (const [from, long] of c.clips) { this.play('voice', this.voice, 1, at, from, long); at += long + GAP / 1000; } if (ready.voice) this.talking = t + at; }); });
+    calls.forEach((c, i) => { if (clock >= c.at && clock < c.at + 450) this.once('say' + i, () => { let at = 0; for (const [from, long] of c.clips) { this.play('voice', this.voice, 1, at, from, long, c.rate); at += (long + GAP / 1000) / c.rate; } if (ready.voice) this.talking = t + at; }); });
     this.place.gain.setTargetAtTime(t < this.talking ? 0.62 : 1, t, t < this.talking ? 0.08 : 0.35);
     // the crowd: a murmur, then more and more of them on their feet, then the roar
     const calm = this.loop('calm', clock < ms ? 0.34 + 0.2 * near : 0.4, 0.5), lively = this.loop('lively', clock < 0 ? 0.03 : clock < ms ? 0.08 + 0.2 * near + 0.75 * last ** 1.5 : Math.max(0.1, 0.9 * Math.exp(-after / 5000)), 0.4), real = calm && lively;
