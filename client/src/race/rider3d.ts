@@ -35,19 +35,31 @@ export function silks(h: Horse) {
   const t = new T.CanvasTexture(e); t.flipY = false; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
+/* What the race does to the kit: silks ripple across the back in the wind, and mud flies up onto the breeches, boots and arms. */
+export type Air = { t: { value: number }; go: { value: number }; hot: { value: number } };
+function weather(mat: T.MeshStandardMaterial, air: Air, cloth: boolean, k: number) {
+  mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { wind: air.t, go: air.go, hot: air.hot, seed: { value: k * 3.7 } }); s.vertexShader = 'uniform float wind,go,seed;varying vec3 vP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position;' + (cloth ? `
+      float loose=go*smoothstep(.03,-.12,position.z)*smoothstep(.28,.5,position.y)*(1.-smoothstep(1.05,1.25,position.y))+go*.45*smoothstep(.42,.6,abs(position.x))*(1.-smoothstep(1.05,1.2,abs(position.x)));
+      float r1=wind*19.+seed+position.y*11.+position.x*5.,r2=wind*31.+seed*2.+position.y*17.-position.x*13.;transformed+=normal*loose*(.03+.026*sin(r1)+.014*sin(r2));` : '')).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>' + (cloth ? '\nobjectNormal.y-=go*.3*cos(wind*19.+seed+position.y*11.+position.x*5.)*smoothstep(.03,-.12,position.z);' : ''));
+    s.fragmentShader = 'varying vec3 vP;uniform float hot,seed;float hs(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      {float mud=0.;for(int i=0;i<2;i++){float f=i==0?26.:55.;vec3 u=vP*f+seed,c=floor(u);float a=hs(c);mud=max(mud,step(1.-hot*${cloth ? '.05' : '.13'},a)*(1.-smoothstep(.18,.34,length(fract(u)-.5-.25*(vec3(hs(c+3.),hs(c+5.),hs(c+7.))-.5)))));}diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.075,.04),mud*.85);}`);
+  }; mat.customProgramCacheKey = () => (cloth ? 'silk' : 'kit'); return mat;
+}
+
 const basis = new T.Matrix4();
 /* The turn that takes a limb lying along `d`, hinged on `hinge`, from straight axes. */
 const lie = (d: T.Vector3, hinge: T.Vector3) => { const y = d.clone().normalize(), z = hinge.clone().cross(y).normalize(); return new T.Quaternion().setFromRotationMatrix(basis.makeBasis(y.clone().cross(z), y, z)); };
 const pitch = (a: number) => new T.Quaternion().setFromAxisAngle(X, a);
 
-export type Pose = { hip: T.Vector3; hips: number; chest: number; look: number; turn: number; sway: number; ankle: Record<Side, T.Vector3>; hand: Record<Side, T.Vector3>; elbow: Record<Side, T.Vector3>; goggles: number; wrist: number };
+export type Pose = { hip: T.Vector3; hips: number; chest: number; look: number; turn: number; sway: number; tilt: number; ankle: Record<Side, T.Vector3>; hand: Record<Side, T.Vector3>; elbow: Record<Side, T.Vector3>; goggles: number; wrist: Record<Side, number> };
 export class Rider {
   private bones = {} as Record<Joint, T.Bone>; private hang: Record<string, { rest: T.Quaternion; long: number }> = {};
-  constructor(root: T.Object3D, private m: RiderModel, h: Horse, k: number) {
+  constructor(root: T.Object3D, private m: RiderModel, h: Horse, k: number, air: Air) {
     const list = JOINTS.map((n) => { const b = new T.Bone(); b.position.copy(m.rest[n]); root.add(b); return (this.bones[n] = b); }), still = new T.Skeleton(list, JOINTS.map((n) => new T.Matrix4().makeTranslation(m.rest[n].clone().negate())));
     const wear = (shape: string, mat: T.Material) => { const s = new T.SkinnedMesh(m.shapes[shape], mat); s.castShadow = s.receiveShadow = true; s.frustumCulled = false; root.add(s); s.bind(still, new T.Matrix4()); };
-    wear('silk', new T.MeshStandardMaterial({ map: silks(h), normalMap: m.folds, normalScale: new T.Vector2(1.5, 1.5), roughness: 0.4, side: T.DoubleSide }));
-    wear('matt', new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 })); wear('gloss', new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.24, side: T.DoubleSide })); wear(`face${k}`, new T.MeshStandardMaterial({ map: m.faces, roughness: 0.62, side: T.DoubleSide }));
+    wear('silk', weather(new T.MeshStandardMaterial({ map: silks(h), normalMap: m.folds, normalScale: new T.Vector2(1.5, 1.5), roughness: 0.4, side: T.DoubleSide }), air, true, k));
+    wear('matt', weather(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 }), air, false, k)); wear('gloss', new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.24, side: T.DoubleSide })); wear(`face${k}`, new T.MeshStandardMaterial({ map: m.faces, roughness: 0.62, side: T.DoubleSide }));
     for (const s of ['L', 'R'] as Side[]) for (const [a, b, c] of [['UpperArm', 'Forearm', 'Hand'], ['Thigh', 'Calf', 'Foot']]) {
       const [A, B, C] = [a, b, c].map((n) => m.rest[`${s}_${n}` as Joint]), u = B.clone().sub(A), f = C.clone().sub(B), hinge = a === 'Thigh' ? X : u.clone().cross(f).normalize();
       this.hang[`${s}_${a}`] = { rest: lie(u, hinge).invert(), long: u.length() }; this.hang[`${s}_${b}`] = { rest: lie(f, hinge).invert(), long: f.length() };
@@ -66,11 +78,11 @@ export class Rider {
     this.set(a, from.clone(), qa); this.set(b, mid, qb); this.set(c, tip, end || pitch(wrist).multiply(qb));
   }
   pose(p: Pose) {
-    const lean = (t: number) => pitch(p.hips + (p.chest - p.hips) * t).multiply(new T.Quaternion().setFromAxisAngle(v3(0, 1, 0), p.sway * t)), head = new T.Quaternion().setFromEuler(new T.Euler(p.look, p.turn, 0, 'YXZ'));
+    const lean = (t: number) => pitch(p.hips + (p.chest - p.hips) * t).multiply(new T.Quaternion().setFromAxisAngle(v3(0, 1, 0), p.sway * t)), head = new T.Quaternion().setFromEuler(new T.Euler(p.look, p.turn, p.tilt, 'YXZ'));
     this.set('Pelvis', p.hip, lean(0)); this.follow('Spine', 'Pelvis', lean(0.3)); this.follow('Spine1', 'Spine', lean(0.7)); this.follow('Spine2', 'Spine1', lean(1)); this.follow('Neck', 'Spine2', lean(1).slerp(head, 0.55)); this.follow('Head', 'Neck', head); this.follow('Goggles', 'Head', head.clone().multiply(pitch(-p.goggles))); this.bones.Goggles.scale.setScalar(1 + 0.2 * p.goggles);
     for (const s of ['L', 'R'] as Side[]) {
       const q = s === 'L' ? 1 : -1; this.follow(`${s}_Thigh`, 'Pelvis'); this.reach(`${s}_Thigh`, `${s}_Calf`, `${s}_Foot`, p.ankle[s], v3(q * 0.55, 0.35, 1), new T.Quaternion().setFromEuler(new T.Euler(-0.1, q * 0.12, 0, 'YXZ')));
-      this.follow(`${s}_Clavicle`, 'Spine2'); this.follow(`${s}_UpperArm`, `${s}_Clavicle`); this.reach(`${s}_UpperArm`, `${s}_Forearm`, `${s}_Hand`, p.hand[s], p.elbow[s], undefined, s === 'R' ? p.wrist : 0);
+      this.follow(`${s}_Clavicle`, 'Spine2'); this.follow(`${s}_UpperArm`, `${s}_Clavicle`); this.reach(`${s}_UpperArm`, `${s}_Forearm`, `${s}_Hand`, p.hand[s], p.elbow[s], undefined, p.wrist[s]);
     }
   }
 }

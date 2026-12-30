@@ -229,7 +229,10 @@ export async function makeStage(el: HTMLCanvasElement, accent: string, sign: str
       if (k < 0.29) return view(P3(15.5, 0.6, 2.5), P3(0, 7, 1.5), 33, 0.05, t);
       if (k < 0.42) { const q = smooth(0.29, 0.42, k); return view(P3(mix(-11, 8, q), -13, mix(2.8, 4.2, q)), P3(0.5, 7, 1.2), 31, 0.04, t); }
       if (k < 0.55) { const q = smooth(0.42, 0.55, k); return view(P3(mix(-22, -10, q), mix(WIDE + 9, -9, q), mix(15, 10, q)), P3(4, 7, 0), 36, 0.03, t); }
-      if (k < 0.66) return view(P3(18, 7.4, 2.3), P3(0, 7.4, 1.5), 27, 0.05, t);
+      if (k < 0.605) return view(P3(18, 7.4, 2.3), P3(0, 7.4, 1.5), 27, 0.05, t);
+      if (k < 0.685) { // close enough to see the faces: riding alongside whoever is in front, moving over gently when that changes
+        let sum = 0, du = 0, out = 0; for (let h = 0; h < 8; h++) { const x = race.at(h, r) * LENGTH, w = Math.exp(3.2 * (x - race.lead(r) * LENGTH)); sum += w; du += w * x; out += w * lane(h); } du = du / sum - D - NOSE; out /= sum; const near = (a: number, o: number, y: number) => place(du + a, o, y).p;
+        return view(near(5.2, out - 8.6, 2.1), near(0.35, out, 1.62), 19, 0.03, t); }
       if (k < 0.78) return view(P3(3, -14.5, 3.4), P3(0.5, 6.5, 1.35), 26, 0.04, t);
       return view(P3(mix(6, 1.5, smooth(0.78, 0.92, k)), -16, 4.2), P3(0.5, 6.5, 1.3), 25, 0.04, t);
     }
@@ -237,7 +240,7 @@ export async function makeStage(el: HTMLCanvasElement, accent: string, sign: str
     const q = smooth(ends, race.ms + 600, clock); return view(V(mix(5.5, 1.5, q), mix(3.6, 2.7, q), mix(11.5, 9.2, q)), V(mix(-5.5, -0.8, q), 1.35, -6.2), mix(37, 40, q), 0.01, t);
   }
   // which camera is on: when it changes there is nothing to blur from
-  let angle = -1; const cutAt = (rc: Race, clock: number) => { const k = clock / rc.ms, ends = rc.ms - 2700; return clock < -2700 ? 0 : clock < 1500 ? 1 : clock >= ends ? 9 : 2 + [0.17, 0.29, 0.42, 0.55, 0.66, 0.78].filter((x) => k >= x).length; };
+  let angle = -1; const cutAt = (rc: Race, clock: number) => { const k = clock / rc.ms, ends = rc.ms - 2700; return clock < -2700 ? 0 : clock < 1500 ? 1 : clock >= ends ? 10 : 2 + [0.17, 0.29, 0.42, 0.55, 0.605, 0.685, 0.78].filter((x) => k >= x).length; };
   const tagSize = (g: T.Sprite, y: number) => { const d = cam.position.distanceTo(g.position), s = d * Math.tan((cam.fov * Math.PI) / 360) * 2 * (wide() ? 0.05 : 0.036); g.scale.set(s, s, 1); g.position.y = y + s * 0.62; };
 
   function race(rc: Race, clock: number) {
@@ -275,7 +278,7 @@ export async function makeStage(el: HTMLCanvasElement, accent: string, sign: str
      and says how long that took. Reading a dot back makes the browser wait until the picture is really done. */
   const dot = new Uint8Array(4), ctx = gl.getContext();
   function warm(rc: Race, first: number, clock?: number) {
-    const from = performance.now(); if (clock !== undefined) race(rc, clock); else { for (const k of [-0.09, 0.01, 0.1, 0.2, 0.35, 0.5, 0.6, 0.7, 0.85, 0.99]) { race(rc, k * rc.ms); race(rc, k * rc.ms + 16); } winner(first, 1); }
+    const from = performance.now(); if (clock !== undefined) race(rc, clock); else { for (const k of [-0.09, 0.01, 0.1, 0.2, 0.35, 0.5, 0.58, 0.64, 0.7, 0.85, 0.99]) { race(rc, k * rc.ms); race(rc, k * rc.ms + 16); } winner(first, 1); }
     ctx.readPixels(0, 0, 1, 1, ctx.RGBA, ctx.UNSIGNED_BYTE, dot); last = 0; angle = -1; return performance.now() - from;
   }
   return { race, winner, portraits, forced: force, resize: (w, h, dpr) => { W = w; H = h; gl.setPixelRatio(dpr); gl.setSize(w, h, false); shot.setSize(Math.round(w * dpr), Math.round(h * dpr)); pass.uniforms.px.value.set(1 / (w * dpr), 1 / (h * dpr)); still = true; }, simpler, warm, angle: cutAt, dispose: () => { scene.traverse((o: any) => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { m.map?.dispose(); m.dispose(); } }); shot.depthTexture?.dispose(); shot.dispose(); pass.dispose(); pm.dispose(); env.dispose(); gl.dispose(); } };
