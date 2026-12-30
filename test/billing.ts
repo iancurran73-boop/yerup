@@ -110,8 +110,9 @@ const PLAN = '/api/portal/billing/plan', PAY = '/api/portal/billing/checkout';
   ks.items.data[0].price = price('price_month'); await moved(ks); ok(!(await me(kaz)).account.pro, 'back on the standard price, Pro goes');
 
   // on a free month with no card yet (joined before billing was connected, or given free time)
-  const flo = await join('flo@example.com', 'Flo'), fid = (await me(flo)).account.id, boss0 = await join('boss@example.com', 'Boss');
-  await boss0.patch(`/api/admin/accounts/${fid}`, { extendDays: 1 }); await flo.post(PAY, { interval: 'monthly' }); const secs = Number(last('/v1/checkout/sessions')['subscription_data[trial_end]']) - Date.now() / 1000;
+  const boss0 = await join('boss@example.com', 'Boss'); await boss0.post('/api/admin/accounts', { email: 'flo@example.com', name: 'Flo', kind: 'presenter', days: 1 });
+  const flo = await join('flo@example.com', 'Flo', {}, '/api/auth/request'), fid = (await me(flo)).account.id;
+  await flo.post(PAY, { interval: 'monthly' }); const secs = Number(last('/v1/checkout/sessions')['subscription_data[trial_end]']) - Date.now() / 1000;
   ok(secs > 48 * 3600 && secs < 50 * 3600, 'the last two days of free time are rounded up to the 48 hours Stripe needs');
   await boss0.patch(`/api/admin/accounts/${fid}`, { extendDays: 12 }); const until = Math.ceil(new Date((await me(flo)).account.trial_ends_at).getTime() / 1000); await flo.post(PAY, { interval: 'monthly' }); c = last('/v1/checkout/sessions');
   ok(until > Date.now() / 1000 + 10 * 86400 && c['subscription_data[trial_end]'] === String(until) && !('subscription_data[trial_period_days]' in c), 'adding a card partway through a free month keeps the rest of it');
