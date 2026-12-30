@@ -13,7 +13,7 @@ const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'
 type Head = { title: string; about: string; at?: string; hide?: boolean; extra?: string };
 const HOME: Head = {
   title: "Yer Up! Karaoke, quiz and bingo nights from your customers' phones",
-  about: `Yer Up runs pub entertainment from one QR code: karaoke lists and song requests, quizzes, bingo, a prize wheel and a horse race on your own TV. From £${PRICE.monthly} a month, first month free.`,
+  about: `Karaoke lists and song requests from one QR code, £${PRICE.monthly} a month. Add quizzes, bingo, a prize wheel and a horse race on your own TV with Pro, £14.99 a month. First month free.`,
   at: '/',
   extra: `<script type="application/ld+json">${JSON.stringify({
     '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Yer Up', url: `${APP_URL}/`, applicationCategory: 'BusinessApplication', operatingSystem: 'Any, in a web browser',

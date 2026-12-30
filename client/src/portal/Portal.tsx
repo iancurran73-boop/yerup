@@ -131,17 +131,20 @@ function PortalMain() {
 }
 
 /* Shown once, after sign-up, when Stripe is connected: the card is taken here and the free month starts. */
-function Start({ me, say }: any) {
-  const [interval, setInterval] = useState('monthly'), [busy, setBusy] = useState(false), [mats, setMats] = useState(false);
-  const go = async () => { setBusy(true); try { location.href = (await post('/api/portal/billing/checkout', { interval, mats })).url; } catch (e: any) { say(e.message); setBusy(false); } };
+function Start({ me, a, say }: any) {
+  const [choice, setChoice] = useState(me.proOn && a.want_plan === 'pro' ? 'pro' : 'monthly'), [busy, setBusy] = useState(false), [mats, setMats] = useState(false);
+  const go = async () => { setBusy(true); try { location.href = (await post('/api/portal/billing/checkout', { interval: choice === 'yearly' ? 'yearly' : 'monthly', plan: choice === 'pro' ? 'pro' : '', mats })).url; } catch (e: any) { say(e.message); setBusy(false); } };
   return (
     <>
       <div className="head"><div><h1>Start your free month</h1><p>Add a card to begin. Nothing is taken for 30 days, and you can cancel before then.</p></div></div>
       <section className="card" style={{ maxWidth: 560 }}>
-        <div className="pick" role="group" aria-label="How to pay after the free month">
-          <button aria-pressed={interval === 'monthly'} onClick={() => setInterval('monthly')}>£{me.price.monthly.toFixed(2)} a month<span>Renews monthly</span></button>
-          <button aria-pressed={interval === 'yearly'} onClick={() => setInterval('yearly')}>£{me.price.yearly} a year<span>Works out at £{(me.price.yearly / 12).toFixed(2)} a month</span></button>
+        <h2>Pick your plan</h2>
+        <div className="pick plans" role="group" aria-label="Your plan after the free month">
+          <button aria-pressed={choice === 'monthly'} onClick={() => setChoice('monthly')}>Yer Up, £{me.price.monthly.toFixed(2)} a month<span>Karaoke lists and song requests</span></button>
+          <button aria-pressed={choice === 'yearly'} onClick={() => setChoice('yearly')}>Yer Up, £{me.price.yearly} a year<span>The same, and works out at £{(me.price.yearly / 12).toFixed(2)} a month</span></button>
+          {me.proOn && <button className="wide" aria-pressed={choice === 'pro'} onClick={() => setChoice('pro')}>Yer Up Pro, £{me.price.pro.toFixed(2)} a month<span>Adds quiz, bingo, music bingo, race nights, The Last Box, the wheel, the numbers draw and higher or lower</span></button>}
         </div>
+        {!me.proOn && <p className="small mut">Want quiz, bingo and games? Start here, then email <a href="mailto:hello@yerup.co.uk">hello@yerup.co.uk</a> about Pro.</p>}
         {me.mats && <label className="tick" style={{ alignItems: 'flex-start' }}><input type="checkbox" checked={mats} onChange={(e) => setMats(e.target.checked)} /><span><b>Add {num(me.mats.qty)} beer mats printed with your code, £{me.mats.price}.</b><span className="mut small" style={{ display: 'block' }}>One payment, taken today. Delivered to a UK address. You design them in your portal first, and we print them once you are happy.</span></span></label>}
         <button className="btn a" disabled={busy} onClick={go}>{mats ? `Add my card, pay £${me.mats.price} for beer mats, and start` : 'Add my card and start'}</button>
         <p className="small mut">Payment is handled by Stripe. Yer Up never sees your card number.</p>
@@ -757,21 +760,38 @@ function Refer({ me, say }: any) {
   );
 }
 
-function Billing({ me, a, st, say }: any) {
+function Billing({ me, a, st, say, run }: any) {
   const go = async (path: string, body: any = {}) => { try { location.href = (await post(path, body)).url; } catch (e: any) { say(e.message); } };
-  const yearly = a.billing_interval === 'yearly', day = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  const [asking, setAsking] = useState(false), [busy, setBusy] = useState(false);
+  // "running" is a subscription Stripe is still billing. After cancelling, the choices to pay come back.
+  const running = me.hasCard && a.status !== 'cancelled', paidPro = a.pro_billed, free = st.key === 'trial';
+  const swap = async (plan: string) => { setBusy(true); await run(() => post('/api/portal/billing/plan', { plan }), plan === 'pro' ? 'You are on Pro. Open Gameshow to set up your first game.' : 'You are back on the standard plan.'); setBusy(false); setAsking(false); };
+  const yearly = a.billing_interval === 'yearly' && !paidPro, cost = paidPro ? (a.plan === 'venues' ? me.price.venues : me.price.pro).toFixed(2) : yearly ? me.price.yearly : me.price.monthly.toFixed(2), day = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   return (
     <>
       <div className="head"><div><h1>Plan and billing</h1><p>Your subscription to Yer Up.</p></div></div>
       {!me.user.owner && !me.user.admin && <div className="banner warn" role="status">Only the account owner can change the plan, the card or place orders. You can see where things stand here.</div>}
       <div className="two">
-        <section className="card"><h2>Yer Up <span className={'chip ' + CHIP[st.key]}>{st.label}</span></h2>
-          <p><b style={{ fontSize: 44, letterSpacing: '-.04em', lineHeight: 1 }}>£{yearly ? me.price.yearly : me.price.monthly.toFixed(2)}</b> {yearly ? 'a year' : 'a month'}. {yearly ? `Or £${me.price.monthly.toFixed(2)} a month.` : `Or £${me.price.yearly} a year.`}</p>
+        <section className="card"><h2>{paidPro ? (a.plan === 'venues' ? 'Yer Up Venues Pro' : 'Yer Up Pro') : 'Yer Up'} <span className={'chip ' + CHIP[st.key]}>{st.label}</span></h2>
+          <p><b style={{ fontSize: 44, letterSpacing: '-.04em', lineHeight: 1 }}>£{cost}</b> {yearly ? 'a year' : 'a month'}. {paidPro ? '' : yearly ? `Or £${me.price.monthly.toFixed(2)} a month.` : `Or £${me.price.yearly} a year.`}</p>
           {st.key === 'trial' && a.comp && !me.hasCard ? <p className="mut">{a.trial_ends_at ? `You have free access until ${day(a.trial_ends_at)}.` : 'You have free access, with no end date.'}</p> : st.key === 'trial' && a.trial_ends_at && <p className="mut">Your free month runs until {day(a.trial_ends_at)}.{me.hasCard ? ` Then it renews each ${yearly ? 'year' : 'month'} until you cancel.` : ''}</p>}
-          <ul style={{ listStyle: 'disc', paddingLeft: 20 }}><li>Your own QR code and singer page</li><li>Accept or decline each request, with a message</li><li>Live singer list with fair rotation</li><li>Song list import from VirtualDJ or a spreadsheet</li></ul>
-          {me.billingOn ? <div className="row">{me.hasCard ? <button className="btn k" onClick={() => go('/api/portal/billing/manage')}>Change card, plan or cancel</button> : <><button className="btn a" onClick={() => go('/api/portal/billing/checkout', { interval: 'monthly' })}>Pay monthly</button><button className="btn l" onClick={() => go('/api/portal/billing/checkout', { interval: 'yearly' })}>Pay yearly</button></>}</div>
+          <ul style={{ listStyle: 'disc', paddingLeft: 20 }}><li>Your own QR code and singer page</li><li>Accept or decline each request, with a message</li><li>Live singer list with fair rotation</li><li>Song list import from VirtualDJ or a spreadsheet</li>{a.pro && <li>Quiz, bingo, music bingo, race nights, The Last Box, the wheel, the numbers draw and higher or lower</li>}</ul>
+          {me.billingOn ? <div className="row">{running ? <button className="btn k" onClick={() => go('/api/portal/billing/manage')}>Change card, plan or cancel</button> : <><button className="btn a" onClick={() => go('/api/portal/billing/checkout', { interval: 'monthly' })}>Pay monthly</button><button className="btn l" onClick={() => go('/api/portal/billing/checkout', { interval: 'yearly' })}>Pay yearly</button>{me.proOn && (!a.pro || paidPro) && <button className="btn l" onClick={() => go('/api/portal/billing/checkout', { plan: 'pro' })}>Pay for Pro, £{me.price.pro.toFixed(2)} a month</button>}</>}</div>
             : <p className="banner warn">Card payments are not connected on this copy of Yer Up yet, so nothing will be charged.</p>}
-          {a.early_bird && <p className="small"><b>Early bird price.</b> You joined early, so this stays your price for as long as you keep your subscription, even if it goes up for new sign-ups.</p>}
+          {running && me.proOn && st.ok && (!a.pro || (paidPro && a.plan === 'pro')) && (
+            <div className="swap">
+              {!asking ? (paidPro
+                ? <button className="btn l" onClick={() => setAsking(true)}>Go back to £{me.price.monthly.toFixed(2)} a month</button>
+                : <><p><b>Want quiz, bingo and games?</b> They come with Pro, at £{me.price.pro.toFixed(2)} a month.</p><button className="btn a" onClick={() => setAsking(true)}>Switch to Pro</button></>)
+                : <>
+                  <p>{paidPro
+                    ? <><b>Go back to £{me.price.monthly.toFixed(2)} a month?</b> The games switch off straight away. {free ? 'Your free month carries on.' : 'What is left of this month on Pro comes off your next bill.'}</>
+                    : <><b>Switch to Pro at £{me.price.pro.toFixed(2)} a month?</b> The games switch on straight away. {free ? `Nothing is taken until your free month ends${a.trial_ends_at ? ` on ${day(a.trial_ends_at)}` : ''}.` : yearly ? 'Pro is paid monthly, starting today. What is left of your year comes off your Pro bills.' : 'The extra for the rest of this month goes on your next bill.'}</>}</p>
+                  <div className="row"><button className={paidPro ? 'btn k' : 'btn a'} disabled={busy} onClick={() => swap(paidPro ? 'standard' : 'pro')}>{paidPro ? 'Yes, leave Pro' : 'Yes, switch to Pro'}</button><button className="btn l" disabled={busy} onClick={() => setAsking(false)}>Keep my plan</button></div>
+                </>}
+            </div>
+          )}
+          {a.early_bird && !paidPro && <p className="small"><b>Early bird price.</b> You joined early, so this stays your price for as long as you keep your subscription, even if it goes up for new sign-ups.</p>}
           <p className="small mut">Sold by Ian Curran trading as Yerup. No VAT is charged.</p>
           {me.orders.length > 0 && <div><h3 style={{ fontSize: 16, margin: '8px 0 4px' }}>Your orders</h3>{me.orders.map((o: any) => <div className="set" key={o.id}><span>{num(o.qty)} beer mats, ordered {day(o.created_at)}</span><b>{o.sent_at ? `Sent ${day(o.sent_at)}` : 'Being printed'}</b></div>)}</div>}
         </section>

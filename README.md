@@ -159,7 +159,7 @@ Known limits: the rude-word filter is basic; limits are held in memory, so they 
 
 ## Pro and gameshow mode
 
-Pro (£14.99 a month, for a presenter or a venue) adds gameshow mode. Until card payments are connected, switch Pro on for an account in /admin, under that account, with the Pro switch.
+Pro (£14.99 a month, for a presenter or a venue) adds gameshow mode. People buy it by card at sign-up or under Plan and billing, once `STRIPE_PRICE_PRO` is set. You can also give it by hand in /admin.
 
 - The host opens Gameshow in the portal and switches from presenter mode to gameshow mode. The QR code then opens the quiz instead of song requests, and the TV screen shows the quiz. Switching back restores requests.
 - The host picks categories (one per round), the number of rounds, questions a round, seconds to answer, and how many weeks a question rests before it can come back. Teams join on one phone each, answer multiple choice, and the scores keep themselves. Ties are split by speed.
@@ -221,7 +221,16 @@ Eight horses, grannies on mobility scooters, pigs or pantomime horses race on th
 
 ### Plans
 
-Set in /admin with the plan field on an account: standard (Presenter or Venue, £4.99), pro (£14.99) or venues (Venues Pro, £24.99 for up to three sites). For Venues Pro, switch Pro on for each of the customer's sites, up to three. Card billing for the Pro plans is not connected yet.
+Set in /admin with the plan field on an account: standard (Presenter or Venue, £4.99), pro (£14.99) or venues (Venues Pro, £24.99 for up to three sites). For Venues Pro, switch Pro on for each of the customer's sites, up to three. 
+
+Pro by card (added 27 December 2026):
+
+- The plan follows the Stripe price on the subscription. `STRIPE_PRICE_PRO` switches Pro on; `STRIPE_PRICE_VENUES` does the same for Venues Pro. A price the server does not know changes nothing about the plan.
+- Pro given by hand in /admin is not billed as Pro and is never taken away by Stripe. The Accounts page marks those accounts "Set by hand, not billed as Pro". To bill one, change its price to the Pro price in Stripe.
+- Venues Pro is not sold on the site. Change the customer's price to the Venues price in Stripe, then set up their other venues in /admin.
+- Changing plan on the free month keeps its end date and takes no payment. After that, Stripe puts the part-month on the next bill.
+- Going back to the standard plan uses `STRIPE_PRICE_MONTHLY`. If that price ever goes up, early bird customers who leave Pro need moving to the old price by hand.
+- `npx tsx test/billing.ts` checks all this against a pretend Stripe on this machine. No real payment is made.
 
 The landing page for these is /gameshow.
 
@@ -232,7 +241,7 @@ The landing page for these is /gameshow.
 - **The desk without a connection.** The desk keeps its last list on the laptop. While the connection is down, Call next, Accept, Decline, Remove and Not here still work: each press is kept, the list on screen moves on, and the presses are sent in order when the connection returns. The service worker keeps the portal page and its files, so a refresh with no connection still opens the desk. New requests cannot arrive until the connection is back.
 - **Posters.** The QR designer has templates for karaoke, song requests, quiz night, bingo night, music bingo and games night, for the A4 poster, table cards and beer mats. Every line stays editable, and there is a new small line above the headline.
 - **Help and ideas.** A portal tab where a customer reports a problem or puts an idea in the "Ask Clack" box. Admin has "Tickets and ideas": reply (emailed to the account), set where it stands, and for an idea record the decision (bespoke and quoted, add for everyone, add as a paid extra, not for now) and a price. New tickets are emailed to `ADMIN_EMAILS`.
-- **Care homes.** A "Care home" plan in admin gives an account the games and opens it straight into gameshow mode. `/care-homes` is its landing page. The price is £4.99 a month, set by Ian on 23 December 2026; like Pro, it is switched on by hand in admin and is not billed through Stripe yet. Bingo can call every 15 or 20 seconds.
+- **Care homes.** A "Care home" plan in admin gives an account the games and opens it straight into gameshow mode. `/care-homes` is its landing page. The price is £4.99 a month, set by Ian on 23 December 2026; unlike Pro, it is switched on by hand in admin and is not billed through Stripe yet. Bingo can call every 15 or 20 seconds.
 - **Quiz bank.** 3,012 checked questions in twelve categories: Music 299, TV 299, Sport 298, Film 293, History 291, General knowledge 284, Science and nature 264, Pop culture 199, Britain and the North 197, Geography 196, Food and drink 196, Books, art and theatre 196. Every question was checked against a source by a second reader before it went in; none was found wrong, a few in each hundred were reworded where a detail was loose, and questions that repeated one already in the bank (word for word or reworded) were taken out, which is why the categories are not round hundreds. Ten Music questions carry a drawn picture clue.
 - **Song titles and the word filter.** A requested title is now checked a word at a time, so "Push It" is no longer refused. A host's own music bingo list and own quiz questions are not word-filtered.
 

@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import { q, one } from './db';
-import { drawEntries, tellWinner, rude, songKey, MODES, listPlay, nowPlaying, tellPlayed, tellMissed, APP_URL, PRICE, MATS, matsOn, isEmail, sendMail, adminEmails, Problem, wrap, clean, guard, standing, billingOn, openNight, endNight, listFor, turns, sungCounts, topSongs, topArtists, trends, venuesCounted, PERIODS, capacity, liveCount, showTimes, clock, accept, changed, listen, inTurn } from './core';
+import { drawEntries, tellWinner, rude, songKey, MODES, listPlay, nowPlaying, tellPlayed, tellMissed, APP_URL, PRICE, MATS, matsOn, isEmail, sendMail, adminEmails, Problem, wrap, clean, guard, standing, billingOn, proOn, openNight, endNight, listFor, turns, sungCounts, topSongs, topArtists, trends, venuesCounted, PERIODS, capacity, liveCount, showTimes, clock, accept, changed, listen, inTurn } from './core';
 
 export const portal = Router();
 portal.use('/api/portal', guard('user'));
@@ -17,7 +17,7 @@ portal.get('/api/portal/me', wrap(async (req: any, res) => {
   const { stripe_customer, stripe_subscription, race: _race, boxes: _boxes, ...safe } = a;   // the games hold what has been drawn, so they have their own routes
   const orders = await q('select id, item, qty, amount, created_at, sent_at from orders where account_id = $1 order by id desc limit 10', [a.id]);
   const refs = await one('select count(*)::int as n, count(referral_rewarded_at)::int as paid from accounts where referred_by = $1', [a.id]);
-  res.json({ user: { email: req.user.email, admin: req.user.admin, acting: req.user.acting, owner: req.user.owner }, account: safe, standing: standing(a), billingOn: billingOn(), hasCard: !!stripe_subscription, price: PRICE, mats: matsOn() ? MATS : null, orders, referral: { link: `${APP_URL}/signup?ref=${a.slug}`, signedUp: refs.n, rewarded: refs.paid, freeMonths: a.free_months }, userId: req.user.id, night, songs, lastImport, gigs, url: `${APP_URL}/${a.slug}` });
+  res.json({ user: { email: req.user.email, admin: req.user.admin, acting: req.user.acting, owner: req.user.owner }, account: safe, standing: standing(a), billingOn: billingOn(), proOn: proOn(), hasCard: !!stripe_subscription, price: PRICE, mats: matsOn() ? MATS : null, orders, referral: { link: `${APP_URL}/signup?ref=${a.slug}`, signedUp: refs.n, rewarded: refs.paid, freeMonths: a.free_months }, userId: req.user.id, night, songs, lastImport, gigs, url: `${APP_URL}/${a.slug}` });
 }));
 
 portal.get('/api/portal/events', wrap(async (req: any, res) => listen(req.user.accountId, req, res)));

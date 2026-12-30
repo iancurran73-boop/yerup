@@ -2,7 +2,7 @@
 import './env';
 import express from 'express';
 import { initDb, q } from './db';
-import { PROD, Problem, sameOrigin, endNight, backfillSongCounts, throttle } from './core';
+import { PROD, billingOn, proOn, Problem, sameOrigin, endNight, backfillSongCounts, throttle } from './core';
 import { pub } from './public';
 import { portal } from './portal';
 import { admin, UPLOADS } from './admin';
@@ -74,6 +74,7 @@ const port = Number(process.env.PORT || 3000);
 initDb().then(() => {
   // On the live server only Nginx talks to this, so it listens on the machine's own address and nothing reaches it from outside.
   app.listen(port, process.env.HOST || (PROD ? '127.0.0.1' : '0.0.0.0'), () => console.log(`Yer Up is listening on port ${port}${process.env.DATABASE_URL ? '' : ' (local database in ./data)'}`));
+  if (billingOn() && !proOn()) console.warn('STRIPE_PRICE_PRO is not set: the site says Pro can be chosen at sign-up, but nobody can buy it yet.');
   tidy().catch(console.error);
   backfillSongCounts().catch((e) => console.error('song count backfill failed', e));
   setInterval(() => tidy().catch(console.error), 600e3).unref();

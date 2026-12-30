@@ -173,6 +173,10 @@ alter table accounts add column if not exists plan text not null default '';
 -- The horse race and The Last Box. Each holds what has been drawn, so neither ever leaves the server with the rest of the account.
 alter table accounts add column if not exists race jsonb;
 alter table accounts add column if not exists boxes jsonb;
+-- Pro paid for through Stripe. Only this kind is taken away when the subscription goes back to the standard price; Pro given by hand in /admin is left alone.
+alter table accounts add column if not exists pro_billed boolean not null default false;
+-- The plan picked on the sign-up page, so the card step opens with it chosen.
+alter table accounts add column if not exists want_plan text not null default '';
 create table if not exists shows (account_id int primary key references accounts(id) on delete cascade, kind text not null, config jsonb not null, state jsonb not null, updated_at timestamptz not null default now());
 create table if not exists quizzes (id serial primary key, account_id int not null references accounts(id) on delete cascade, config jsonb not null, questions jsonb not null, pos int not null default -1, phase text not null default 'lobby', asked_at timestamptz, created_at timestamptz not null default now(), ended_at timestamptz);
 create table if not exists quiz_teams (id serial primary key, quiz_id int not null references quizzes(id) on delete cascade, name text not null, token text not null, score int not null default 0, ms bigint not null default 0, unique (quiz_id, token));

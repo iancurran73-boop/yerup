@@ -215,6 +215,7 @@ pub.post('/api/signup', wrap(async (req, res) => {
     const a = billingOn()
       ? await one("insert into accounts (kind, name, host, town, slug, early_bird) values ($1, $2, $3, $4, $5, $6) returning *", [kind, name, host, town, slug, earlyBird()])
       : await one("insert into accounts (kind, name, host, town, slug, early_bird, status, trial_ends_at) values ($1, $2, $3, $4, $5, $6, 'trial', now() + interval '30 days') returning *", [kind, name, host, town, slug, earlyBird()]);
+    if (billingOn() && req.body.plan === 'pro') await q("update accounts set want_plan = 'pro' where id = $1", [a.id]);
     if (referrer) await q('update accounts set referred_by = $1 where id = $2', [referrer.id, a.id]);
     user = await one('insert into users (account_id, email, is_admin) values ($1, $2, $3) returning *', [a.id, email, adminEmails().includes(email)]);
   }

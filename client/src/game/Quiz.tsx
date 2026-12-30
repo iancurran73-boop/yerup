@@ -31,7 +31,7 @@ const Answers = ({ rows }: { rows: any[] }) => (
 );
 
 /* ---------- the host's controls, in the portal ---------- */
-export function QuizDesk({ a, run, bare }: any) {
+export function QuizDesk({ me, a, run, bare, setTab }: any) {
   const [g, setG] = useState<any>(null);
   const [cats, setCats] = useState<string[]>([]), [rounds, setRounds] = useState(4), [per, setPer] = useState(10), [secs, setSecs] = useState(20), [rest, setRest] = useState(8), [reveal, setReveal] = useState(false);
   const refresh = useCallback(async () => { const r = await get('/api/portal/game'); setG(r); setRest(r.restWeeks); }, []);
@@ -43,7 +43,7 @@ export function QuizDesk({ a, run, bare }: any) {
     <section className="panel"><h2>Gameshow mode</h2>
       <p>Gameshow mode comes with Yer Up Pro at £14.99 a month. Your QR code opens a quiz instead of song requests: teams answer on their phones, the scores keep themselves, and the questions go up on your TV one at a time.</p>
       <p>Pro also brings bingo with animated balls and printed tickets, a prize wheel, a numbers draw, a horse race with commentary and The Last Box, all on the same screen.</p>
-      <p className="mut">To switch to Pro, email hello@yerup.co.uk.</p>
+      {me.proOn && me.user.owner ? <button className="btn a" onClick={() => setTab('billing')}>See Pro under Plan and billing</button> : <p className="mut">{me.proOn ? 'The account owner can switch to Pro under Plan and billing.' : 'To switch to Pro, email hello@yerup.co.uk.'}</p>}
     </section>
   );
   const total = rounds * per, pool = g.cats.filter((c: any) => cats.includes(c.name)).reduce((n: number, c: any) => n + c.count, 0);
