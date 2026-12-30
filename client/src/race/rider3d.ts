@@ -3,8 +3,8 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Horse } from './horses';
 
-const JOINTS = ['Pelvis', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'L_Clavicle', 'L_UpperArm', 'L_Forearm', 'L_Hand', 'L_Thigh', 'L_Calf', 'L_Foot', 'R_Clavicle', 'R_UpperArm', 'R_Forearm', 'R_Hand', 'R_Thigh', 'R_Calf', 'R_Foot', 'Goggles'] as const;
-type Joint = (typeof JOINTS)[number]; export type Side = 'L' | 'R';
+export const JOINTS = ['Pelvis', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'L_Clavicle', 'L_UpperArm', 'L_Forearm', 'L_Hand', 'L_Thigh', 'L_Calf', 'L_Foot', 'R_Clavicle', 'R_UpperArm', 'R_Forearm', 'R_Hand', 'R_Thigh', 'R_Calf', 'R_Foot', 'Goggles'] as const;
+export type Joint = (typeof JOINTS)[number]; export type Side = 'L' | 'R';
 export type RiderModel = { shapes: Record<string, T.BufferGeometry>; rest: Record<Joint, T.Vector3>; knuckle: T.Vector3; faces: T.Texture; folds: T.Texture };
 const v3 = (x: number, y: number, z: number) => new T.Vector3(x, y, z), PACKED = 2.2, X = v3(1, 0, 0);
 
@@ -55,16 +55,20 @@ const pitch = (a: number) => new T.Quaternion().setFromAxisAngle(X, a);
 export type Pose = { hip: T.Vector3; hips: number; chest: number; look: number; turn: number; sway: number; tilt: number; ankle: Record<Side, T.Vector3>; hand: Record<Side, T.Vector3>; elbow: Record<Side, T.Vector3>; goggles: number; wrist: Record<Side, number> };
 export class Rider {
   private bones = {} as Record<Joint, T.Bone>; private hang: Record<string, { rest: T.Quaternion; long: number }> = {};
-  constructor(root: T.Object3D, private m: RiderModel, h: Horse, k: number, air: Air) {
+  /* dress: puts something other than racing silks on the same body and joints. */
+  constructor(root: T.Object3D, private m: RiderModel, h: Horse, k: number, air: Air, dress?: (wear: (shape: string, mat: T.Material) => void) => void) {
     const list = JOINTS.map((n) => { const b = new T.Bone(); b.position.copy(m.rest[n]); root.add(b); return (this.bones[n] = b); }), still = new T.Skeleton(list, JOINTS.map((n) => new T.Matrix4().makeTranslation(m.rest[n].clone().negate())));
     const wear = (shape: string, mat: T.Material) => { const s = new T.SkinnedMesh(m.shapes[shape], mat); s.castShadow = s.receiveShadow = true; s.frustumCulled = false; root.add(s); s.bind(still, new T.Matrix4()); };
-    wear('silk', weather(new T.MeshStandardMaterial({ map: silks(h), normalMap: m.folds, normalScale: new T.Vector2(1.5, 1.5), roughness: 0.4, side: T.DoubleSide }), air, true, k));
-    wear('matt', weather(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 }), air, false, k)); wear('gloss', new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.24, side: T.DoubleSide })); wear(`face${k}`, new T.MeshStandardMaterial({ map: m.faces, roughness: 0.62, side: T.DoubleSide }));
+    if (dress) dress(wear); else { wear('silk', weather(new T.MeshStandardMaterial({ map: silks(h), normalMap: m.folds, normalScale: new T.Vector2(1.5, 1.5), roughness: 0.4, side: T.DoubleSide }), air, true, k));
+    wear('matt', weather(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 }), air, false, k)); wear('gloss', new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.24, side: T.DoubleSide })); wear(`face${k}`, new T.MeshStandardMaterial({ map: m.faces, roughness: 0.62, side: T.DoubleSide })); }
     for (const s of ['L', 'R'] as Side[]) for (const [a, b, c] of [['UpperArm', 'Forearm', 'Hand'], ['Thigh', 'Calf', 'Foot']]) {
       const [A, B, C] = [a, b, c].map((n) => m.rest[`${s}_${n}` as Joint]), u = B.clone().sub(A), f = C.clone().sub(B), hinge = a === 'Thigh' ? X : u.clone().cross(f).normalize();
       this.hang[`${s}_${a}`] = { rest: lie(u, hinge).invert(), long: u.length() }; this.hang[`${s}_${b}`] = { rest: lie(f, hinge).invert(), long: f.length() };
     }
   }
+  /* Something carried by a joint, such as a hat. It is placed as if the rider were standing straight. */
+  carry(j: Joint, o: T.Object3D) { o.position.sub(this.m.rest[j]); this.bones[j].add(o); }
+  swell(j: Joint, by: number) { this.bones[j].scale.setScalar(by); }
   /* Where a point fixed to a joint is now, measured from that joint at rest. */
   on(j: Joint, p: T.Vector3) { const b = this.bones[j]; return p.clone().applyQuaternion(b.quaternion).add(b.position); }
   knuckle(s: Side) { const p = this.m.knuckle.clone(); if (s === 'R') p.x *= -1; return this.on(`${s}_Hand`, p); }

@@ -32,7 +32,7 @@ export function closeLoop(clip: T.AnimationClip) {
   });
   return new T.AnimationClip(clip.name, 1, tracks);
 }
-const bytesOf = async (url: string) => { let bytes: ArrayBuffer; if (url.startsWith('data:')) bytes = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0)).buffer; else { const r = await fetch(url); if (!r.ok) throw new Error('race model missing'); bytes = await r.arrayBuffer(); } return bytes; };
+export const bytesOf = async (url: string) => { let bytes: ArrayBuffer; if (url.startsWith('data:')) bytes = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0)).buffer; else { const r = await fetch(url); if (!r.ok) throw new Error('race model missing'); bytes = await r.arrayBuffer(); } return bytes; };
 export async function loadModel(url: string, riderUrl: string, pictures: Pictures<string>): Promise<Model> {
   const model = bytesOf(url).then((b) => new GLTFLoader().parseAsync(b, '')), body = bytesOf(riderUrl);
   const pics = {} as Model['pics'], loader = new T.TextureLoader(); const [g, b] = await Promise.all([model, body, ...(Object.keys(pictures) as (keyof typeof pictures)[]).map(async (k) => { const t = await loader.loadAsync(pictures[k]); t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (k === 'hair' || k === 'tack' || k === 'faces') t.colorSpace = T.SRGBColorSpace; pics[k] = t; })]);
@@ -118,9 +118,9 @@ function paint(m: Model, geo: T.BufferGeometry, h: Horse, k: number) {
   }
   const g = new T.BufferGeometry(); for (const a in geo.attributes) g.setAttribute(a, geo.attributes[a]); g.setIndex(geo.index); g.setAttribute('color', new T.BufferAttribute(out, 3)); g.setAttribute('rest', new T.BufferAttribute(m.rest, 3)); return g;
 }
-const texture = (w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) => { const e = document.createElement('canvas'); e.width = w; e.height = h; draw(e.getContext('2d')!); const t = new T.CanvasTexture(e); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
-const FONT = '"Inter Tight Variable","Inter Tight",system-ui,sans-serif';
-function cloth(h: Horse, k: number) {
+export const texture = (w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) => { const e = document.createElement('canvas'); e.width = w; e.height = h; draw(e.getContext('2d')!); const t = new T.CanvasTexture(e); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
+export const FONT = '"Inter Tight Variable","Inter Tight",system-ui,sans-serif';
+export function cloth(h: Horse, k: number) {
   return texture(512, 1024, (c) => {
     c.fillStyle = h.colour; c.fillRect(0, 0, 512, 1024); c.strokeStyle = h.trim; c.lineWidth = 34; c.strokeRect(14, 14, 484, 996);
     c.fillStyle = h.on; c.font = `800 300px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -130,7 +130,7 @@ function cloth(h: Horse, k: number) {
 }
 /* Creases for silks and cloth, as a normal map. */
 let creases: T.CanvasTexture | null = null;
-const folds = () => creases ||= (() => {
+export const folds = () => creases ||= (() => {
   const N = 256, f = (x: number, y: number) => { const u = (x / N) * Math.PI * 2, v = (y / N) * Math.PI * 2, w = Math.sin(u * 2 + Math.sin(v * 3) * 1.4), q = Math.sin(v * 5 + 1.7 * Math.sin(u + v) + w); return 0.55 * Math.pow(Math.abs(q), 0.6) + 0.3 * Math.sin(u * 7 + v * 4 + 2 * Math.sin(v * 2)) * w + 0.12 * Math.sin(u * 13 - v * 11 + 2 * q); };
   const t = texture(N, N, (c) => { const im = c.createImageData(N, N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const dx = (f(x + 1, y) - f(x - 1, y)) * 2.6, dy = (f(x, y + 1) - f(x, y - 1)) * 2.6, l = Math.hypot(dx, dy, 1), i = (y * N + x) * 4; im.data[i] = 127.5 - (dx / l) * 127; im.data[i + 1] = 127.5 + (dy / l) * 127; im.data[i + 2] = 127.5 + 127 / l; im.data[i + 3] = 255; } c.putImageData(im, 0, 0); });
   t.colorSpace = T.NoColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; return t;
@@ -139,8 +139,14 @@ const folds = () => creases ||= (() => {
 const seat = () => { const g = new T.PlaneGeometry(1, 1, 20, 12), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) * 2, z = p.getY(i) * 2, a = x * (1.02 + 0.22 * z), r = 0.5; p.setXYZ(i, Math.sin(a) * r, (Math.cos(a) - 1) * r * 1.25 + 0.05 + 0.1 * z * z * (1 - x * x), z * 0.5 * (1 - 0.12 * x * x)); } g.computeVertexNormals(); return g; };
 let shapes: { rein: T.BufferGeometry; strap: T.BufferGeometry; seat: T.BufferGeometry } | null = null; const kit = () => (shapes ||= { rein: new T.CylinderGeometry(0.012, 0.012, 1, 5).translate(0, 0.5, 0), strap: new T.BoxGeometry(0.018, 1, 0.055).translate(0, 0.5, 0), seat: seat() });
 
-export class Runner {
-  root = new T.Group(); private air: Air = { t: { value: 0 }, go: { value: 0 }, hot: { value: 0 } }; private ears: { o: T.Object3D; q: number }[] = []; private horse: T.Object3D; private mixer: T.AnimationMixer; private run: T.AnimationAction; private idle: T.AnimationAction;
+/* Whoever is running: something with a place on the course, a number over it, and a way of moving. nose: how far its front is ahead of its middle, in metres. */
+export interface Racer { k: number; root: T.Group; tag: T.Sprite; nose: number; pose(dist: number, go: number, time: number, drive: number, joy?: number, racing?: boolean, air?: number): void }
+/* The number that floats over a runner. */
+export function numberTag(k: number) {
+  const h = HORSES[k], tag = new T.Sprite(new T.SpriteMaterial({ map: texture(128, 128, (c) => { c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(64, 67, 60, 0, 7); c.fill(); c.fillStyle = '#FFFDF6'; c.beginPath(); c.arc(64, 62, 60, 0, 7); c.fill(); c.fillStyle = h.colour; c.beginPath(); c.arc(64, 62, 52, 0, 7); c.fill(); c.fillStyle = h.on; c.font = `800 74px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(k + 1), 64, 66); }), depthTest: false, transparent: true, toneMapped: false, fog: false })); tag.renderOrder = 10; return tag;
+}
+export class Runner implements Racer {
+  nose = NOSE; root = new T.Group(); private air: Air = { t: { value: 0 }, go: { value: 0 }, hot: { value: 0 } }; private ears: { o: T.Object3D; q: number }[] = []; private horse: T.Object3D; private mixer: T.AnimationMixer; private run: T.AnimationAction; private idle: T.AnimationAction;
   private bones: Record<string, { o: T.Object3D; inv: T.Matrix4 }> = {}; private bits: Record<string, T.Mesh> = {}; private rider: Rider; tag: T.Sprite; private inv = new T.Matrix4(); private m = new T.Matrix4();
   private bend: { o: T.Object3D; by: number }[] = []; private tail: { o: T.Object3D; q: T.Quaternion }[] = []; private touched: { o: T.Object3D; q: T.Quaternion }[] = []; private q = new T.Quaternion(); private r = new T.Quaternion();
   constructor(model: Model, public k: number) {
@@ -162,12 +168,12 @@ export class Runner {
     this.rider = new Rider(this.root, model.rider, h, k, this.air);
     const K = kit(), leather = new T.MeshStandardMaterial({ color: '#2B1B14', roughness: 0.5, side: T.DoubleSide }), add = (n: string, g: T.BufferGeometry) => { const m = new T.Mesh(g, leather); m.castShadow = m.receiveShadow = true; this.bits[n] = m; this.root.add(m); };
     add('saddle', K.seat); for (const s of ['L', 'R']) { add('rein' + s, K.rein); add('lead' + s, K.rein); add('strap' + s, K.strap); }
-    this.tag = new T.Sprite(new T.SpriteMaterial({ map: texture(128, 128, (c) => { c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(64, 67, 60, 0, 7); c.fill(); c.fillStyle = '#FFFDF6'; c.beginPath(); c.arc(64, 62, 60, 0, 7); c.fill(); c.fillStyle = h.colour; c.beginPath(); c.arc(64, 62, 52, 0, 7); c.fill(); c.fillStyle = h.on; c.font = `800 74px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(k + 1), 64, 66); }), depthTest: false, transparent: true, toneMapped: false, fog: false })); this.tag.renderOrder = 10;
+    this.tag = numberTag(k);
   }
   private at(bone: string, x: number, y: number, z: number, soft = 1) { const b = this.bones[bone], p = v3(x, y, z).applyMatrix4(this.m.multiplyMatrices(b.o.matrixWorld, b.inv)).applyMatrix4(this.inv); return soft === 1 ? p : p.lerp(v3(x, y, z), 1 - soft); }
   private span(n: string, a: T.Vector3, b: T.Vector3) { const m = this.bits[n], d = b.clone().sub(a), l = d.length(); m.position.copy(a); m.quaternion.setFromUnitVectors(v3(0, 1, 0), d.divideScalar(l || 1)); m.scale.set(1, l, 1); }
   /* go: 0 standing to 1 galloping. dist: metres run, which sets the stride. drive: how hard the jockey pushes. joy: 1 for the winner's salute. racing: goggles down. */
-  pose(dist: number, go: number, time: number, drive: number, joy = 0, racing = false) {
+  pose(dist: number, go: number, time: number, drive: number, joy = 0, racing = false, _air = 0) {
     this.air.t.value = time; this.air.go.value = go; this.air.hot.value = racing ? smooth(120, 560, dist) : joy ? 0.9 : 0; const phase = dist / (STRIDE * (1 + 0.05 * (hash(this.k + 31) - 0.5))) + hash(this.k + 3); this.run.time = (((phase % 1) + 1) % 1) * this.run.getClip().duration; this.idle.time = (time * 0.8 + this.k * 0.7) % this.idle.getClip().duration; this.run.setEffectiveWeight(go); this.idle.setEffectiveWeight(1 - go);
     // the mixer only writes a joint when its value has changed, so last frame's bends are taken off first or they would add up
     for (const j of this.touched) j.o.quaternion.copy(j.q); this.mixer.update(0); for (const j of this.touched) j.q.copy(j.o.quaternion);
