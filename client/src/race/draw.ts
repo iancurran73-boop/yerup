@@ -1,6 +1,8 @@
 // The pictures: the horses, the course and the winner's enclosure, all drawn on one canvas. No image files.
 import { HORSES, type Horse } from './horses';
 import { clamp, smooth, type Race } from './model';
+import { drawFunny } from './drawfun';
+import type { Kind } from './rules';
 
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2, UNIT = 240;      // a horse is drawn 240 units long, nose at x = 0, ground at y = 0
@@ -32,7 +34,7 @@ function limb(c: Ctx, hx: number, hy: number, fx: number, fy: number, a: number,
   c.fillStyle = '#1a1512'; c.beginPath(); const hAng = tip - 0.35; c.save(); c.translate(tx, ty); c.rotate(hAng); c.moveTo(-5, -2); c.lineTo(5, -2); c.lineTo(9, 5); c.lineTo(-5, 5); c.closePath(); c.fill(); c.restore();
 }
 /* go: 0 standing in the stalls, 1 flat out. push: how hard the jockey is riding. */
-export function drawHorse(c: Ctx, h: Horse, n: number, phase: number, go: number, push: number, time: number) {
+function drawHorse(c: Ctx, h: Horse, n: number, phase: number, go: number, push: number, time: number) {
   const s = Math.sin(phase * TAU), co = Math.cos(phase * TAU), idle = 1 - go;
   const bob = go * (-7 * Math.sin((phase - 0.62) * TAU) - 5) + idle * (Math.sin(time * 1.6 + n) * 0.8 - 8), pitch = go * 0.055 * Math.sin((phase + 0.02) * TAU);
   const nod = go * 7 * Math.sin((phase - 0.2) * TAU) + idle * Math.sin(time * 1.1 + n * 2) * 4;
@@ -114,6 +116,9 @@ function jockey(c: Ctx, h: Horse, phase: number, go: number, push: number, bob: 
   c.fillStyle = '#1a1512'; c.beginPath(); c.roundRect(x + 4, y, 9, 5, 2.4); c.fill();
 }
 
+/* Whoever is running, 240 units long like a horse. */
+export const drawRunner = (c: Ctx, kind: Kind, h: Horse, n: number, phase: number, go: number, push: number, time: number) => (kind === 'horses' ? drawHorse(c, h, n, phase, go, push, time) : drawFunny(c, kind, h, n, phase, go, time));
+
 /* ------------------------------------------------------------------ the course */
 type Tile = { img: HTMLCanvasElement; w: number };
 type View = { w: number; h: number; L: number; horizon: number; top: number; low: number; far: Tile; trees: Tile; crowd: Tile[]; sky: HTMLCanvasElement; puff: HTMLCanvasElement; accent: string };
@@ -162,8 +167,8 @@ export type Stage = { clods: Clod[]; falls: number[]; last: number };
 export const newStage = (): Stage => ({ clods: [], falls: [], last: 0 });
 
 export function drawRace(c: Ctx, v: View, race: Race, clock: number, stage: Stage, calm = false) {
-  const { w, h, L } = v, r = race.toRace(clock), cam = race.camera(r), n = race.order.length, now = clock / 1000;
-  const dt = clamp((clock - stage.last) / 1000, 0, 0.05) * (race.toRace(clock + 5) - r) * 200; stage.last = clock;
+  const { w, h, L } = v, { r } = race.shown(clock), cam = race.camera(r), n = race.order.length, now = clock / 1000;
+  const dt = clamp((clock - stage.last) / 1000, 0, 0.05) * clamp((race.shown(clock + 5).r - r) * 200); stage.last = clock;
   const mid = w * (w > h ? 0.52 : 0.56), scale = (y: number) => mix(0.74, 1.16, (y - v.top) / (v.low - v.top)), X = (x: number, y: number) => mid + (x - cam) * L * scale(y);
   const speed = clock <= 0 ? 0 : clamp(r / 2.2), excite = smooth(0.6, 1, r / race.total);
   // sky and distance
@@ -190,13 +195,15 @@ export function drawRace(c: Ctx, v: View, race: Race, clock: number, stage: Stag
   const lane = (k: number) => mix(v.top, v.low, (k + 0.35) / (n - 0.3));
   const stalls = (front: boolean) => { const open = clamp(clock / 260); for (let k = 0; k <= n; k++) { const y = lane(k) - (v.low - v.top) * 0.045, s = (L / UNIT) * scale(y), x = X(0.05, y); if (x < -L * 2) continue; if (!front) { c.fillStyle = '#E9E4D8'; c.fillRect(x - 232 * s, y - 208 * s, 8 * s, 208 * s); c.fillStyle = v.accent; c.fillRect(x - 232 * s, y - 226 * s, 236 * s, 20 * s); } } if (front) for (let k = 0; k < n; k++) { const y = lane(k), s = (L / UNIT) * scale(y), x = X(0.05, y); if (x < -L) continue; c.fillStyle = '#FFFDF6'; c.fillRect(x - 2 * s, y - 206 * s, 7 * s, 206 * s); if (open < 1) { c.globalAlpha = 1 - open * 0.4; c.fillStyle = '#D9D2C2'; c.fillRect(x + 4 * s, y - 128 * s, mix(9, 50, open) * s, 84 * s); c.globalAlpha = 1; } } };
   const atGate = X(0.4, v.low) > -L; if (atGate) stalls(false);
+  // fences, or ramps for the scooters
+  for (const f of race.fences) { const xa = X(f, v.top - h * 0.03), xb = X(f, v.low + h * 0.03), t = h * 0.05, wide = L * 0.16; if (Math.max(xa, xb) < -200 || Math.min(xa, xb) > w + 200) continue; c.fillStyle = race.kind === 'grannies' ? '#B98A4E' : '#2B4A22'; c.beginPath(); c.moveTo(xa - wide, v.top - h * 0.03); c.lineTo(xa + wide, v.top - h * 0.03 - t * 0.8); c.lineTo(xb + wide, v.low + h * 0.03 - t * 1.25); c.lineTo(xb - wide, v.low + h * 0.03); c.fill(); }
   // the field, far side first
   const ride = clock > race.ms + 1600 ? 0.35 : 0.45 + 0.75 * excite;
   for (let k = 0; k < n; k++) {
     const y = lane(k), s = (L / UNIT) * scale(y), dist = race.at(k, r), x = X(dist, y), go = speed, phase = dist / STRIDE + hash(k + 2) * 1;
     if (x < -40 || x > w + UNIT * s) continue;
     c.fillStyle = 'rgba(10,30,20,.3)'; c.beginPath(); c.ellipse(x - 118 * s, y + 3 * s, (100 + 8 * Math.sin(phase * TAU)) * s, 10 * s, 0, 0, TAU); c.fill();
-    c.save(); c.translate(x, y); c.scale(s, s); drawHorse(c, HORSES[k], k, phase, go, ride, now); c.restore();
+    const hop = race.leap(k, r); c.save(); c.translate(x, y - hop.y * 96 * s); c.scale(s, s); c.rotate(hop.tip * 0.2 + hop.trip * 0.1); drawRunner(c, race.kind, HORSES[k], k, phase, go, ride, now); c.restore();
     // turf kicked up as each hoof leaves the ground
     const step = Math.floor(phase * 2); if (go > 0.6 && step !== stage.falls[k] && dt > 0) { stage.falls[k] = step; for (let i = 0; i < 5; i++) stage.clods.push({ x: dist - 0.76 + Math.random() * 0.1, y: 0, vx: PACE_X - 1.6 - Math.random() * 1.8, vy: 0.5 + Math.random() * 1.25, r: 2 + Math.random() * 3.4, life: 0.75, lane: k, dust: i > 2 }); }
     for (const p of stage.clods) if (p.lane === k) { const px = X(p.x, y), py = y - p.y * L * scale(y); if (p.dust) { const R = (16 + (0.75 - p.life) * 60) * s; c.globalAlpha = 0.42 * clamp(p.life / 0.75); c.drawImage(v.puff, px - R, y - 8 * s - R * 0.6, R * 2, R * 1.2); c.globalAlpha = 1; } else { c.fillStyle = '#3B2A1C'; c.beginPath(); c.arc(px, py, p.r * s, 0, TAU); c.fill(); } }
@@ -208,6 +215,9 @@ export function drawRace(c: Ctx, v: View, race: Race, clock: number, stage: Stag
   if (lx > -w * 0.3 && lx < w * 1.4) { const y = v.top - h * 0.03, x = X(D, y), s = h / 900; c.fillStyle = '#FFFDF6'; c.fillRect(x - 5 * s, y - 190 * s, 10 * s, 190 * s); for (let i = 0; i < 5; i++) { c.fillStyle = '#D43A1F'; c.fillRect(x - 5 * s, y - (170 - i * 36) * s, 10 * s, 18 * s); } c.fillStyle = '#D43A1F'; c.beginPath(); c.arc(x, y - 212 * s, 34 * s, 0, TAU); c.fill(); c.fillStyle = '#FFFDF6'; c.beginPath(); c.arc(x, y - 212 * s, 23 * s, 0, TAU); c.fill(); c.fillStyle = '#D43A1F'; c.beginPath(); c.arc(x, y - 212 * s, 11 * s, 0, TAU); c.fill(); }
   // the near rail, close to the camera, and the flash as the winner crosses
   rail(c, v, (x) => mid + (x - cam) * L * 1.45, cam, h * 1.012, 0.075);
+  if (race.sky !== 'day') { c.fillStyle = { night: 'rgba(10,14,46,.42)', rain: 'rgba(60,74,92,.34)', snow: 'rgba(226,236,248,.26)' }[race.sky]; c.fillRect(0, 0, w, h); }
+  if (race.sky === 'rain') { c.strokeStyle = 'rgba(220,232,245,.4)'; c.lineWidth = Math.max(1, h / 700); c.beginPath(); for (let i = 0; i < 170; i++) { const x = ((hash(i) + now * 0.3) % 1.1) * w, y = ((hash(i + 60) + now * (1.7 + hash(i + 9))) % 1) * h; c.moveTo(x, y); c.lineTo(x - h * 0.012, y + h * 0.045); } c.stroke(); }
+  if (race.sky === 'snow') { c.fillStyle = '#fff'; for (let i = 0; i < 150; i++) { const x = ((hash(i) + Math.sin(now * 0.7 + i) * 0.02 + 1) % 1) * w, y = ((hash(i + 60) + now * (0.09 + hash(i + 9) * 0.12)) % 1) * h; c.beginPath(); c.arc(x, y, h * (0.002 + hash(i + 5) * 0.005), 0, TAU); c.fill(); } }
   const flash = clock - race.ms; if (!calm && flash >= 0 && flash < 420) { c.fillStyle = `rgba(255,255,255,${0.75 * (1 - flash / 420)})`; c.fillRect(0, 0, w, h); }
 }
 const PACE_X = 6.2;
@@ -218,13 +228,13 @@ function rail(c: Ctx, v: View, X: (x: number, y: number) => number, cam: number,
 }
 
 /* ------------------------------------------------------------------ the winner */
-export function drawWinner(c: Ctx, w: number, h: number, k: number, t: number, calm = false) {
+export function drawWinner(c: Ctx, w: number, h: number, k: number, t: number, calm = false, kind: Kind = 'horses') {
   const H = HORSES[k], light = H.on !== '#FFFFFF', wide = w > h; c.fillStyle = H.colour; c.fillRect(0, 0, w, h);
   const cx = wide ? w * 0.73 : w * 0.5, cy = wide ? h * 0.52 : h * 0.68; c.save(); c.translate(cx, cy); c.rotate(calm ? 0 : t * 0.12); c.fillStyle = light ? 'rgba(0,0,0,.055)' : 'rgba(255,255,255,.09)'; for (let i = 0; i < 14; i++) { c.rotate(TAU / 14); c.beginPath(); c.moveTo(0, 0); c.lineTo(w * 1.3, -w * 0.13); c.lineTo(w * 1.3, w * 0.13); c.fill(); } c.restore();
   const s = (wide ? Math.min(w * 0.46, h * 0.8) : w * 0.8) / UNIT * mix(0.7, 1, smooth(0, 0.6, t)), y = wide ? h * 0.8 : h * 0.86; const x = cx + 112 * s;
   const disc = c.createLinearGradient(0, cy - 150 * s, 0, cy + 120 * s); disc.addColorStop(0, '#FFE9B8'); disc.addColorStop(1, '#FFC98A'); c.fillStyle = disc; c.beginPath(); c.arc(cx, y - 118 * s, 116 * s, 0, TAU); c.fill();
   c.fillStyle = light ? 'rgba(0,0,0,.16)' : 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(x - 116 * s, y + 4 * s, 108 * s, 9 * s, 0, 0, TAU); c.fill();
-  c.save(); c.translate(x, y); c.scale(s, s); drawHorse(c, H, k, calm ? 0.45 : t * 1.75, 1, 0.5, t); c.restore();
+  c.save(); c.translate(x, y); c.scale(s, s); drawRunner(c, kind, H, k, calm ? 0.45 : t * 1.75, 1, 0.5, t); c.restore();
   if (calm) return;
   const cols = HORSES.map((q) => q.colour).filter((q) => q !== H.colour);
   for (let i = 0; i < 130; i++) { const fall = 0.13 + hash(i) * 0.16, a = t * fall + hash(i + 50) * 1.2 - 1.15; if (a < -0.05) continue; const py = (a % 1.12) * h, px = (hash(i + 9) + Math.sin(t * (0.8 + hash(i + 2)) + i) * 0.018) * w, z = h * (0.008 + hash(i + 33) * 0.009); c.save(); c.translate(px, py); c.rotate(t * (1 + hash(i + 5) * 3) + i); c.scale(1, Math.cos(t * (3 + hash(i + 8) * 4) + i)); c.fillStyle = cols[i % cols.length]; c.fillRect(-z, -z * 0.6, z * 2, z * 1.2); c.restore(); }
