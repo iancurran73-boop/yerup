@@ -56,7 +56,7 @@ function Leaderboard({ board = [], night, over, next, corner }: RaceState & { co
 type Hud = { places: number[]; call: string; togo: string; count: number; won: boolean; on: 'race' | 'photo' | 'replay'; hush: boolean };
 type Props = { state: RaceState; cheers?: number[]; join?: string; corner?: ReactNode; accent?: string; sign?: string; sound?: RaceSound | null; onWon?: () => void };
 /* A new course is laid out whenever the runners or the weather change. */
-export default function RaceShow(p: Props) { return p.state.stage === 'board' ? <Leaderboard {...p.state} corner={p.corner} /> : <Show key={`${p.state.kind} ${p.state.sky}`} {...p} />; }
+export default function RaceShow(p: Props) { return p.state.stage === 'board' ? <Leaderboard {...p.state} corner={p.corner} /> : <Show key={`${p.state.kind} ${p.state.sky} ${!!p.state.jumps}`} {...p} />; }
 function Show({ state, cheers, join, accent = '#FF7A5C', sign = 'Yer Up', sound, corner, onWon }: Props) {
   const kind = state.kind || PLAIN.kind, sky = state.sky || PLAIN.sky;
   const canvas = useRef<HTMLCanvasElement>(null), deep = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), won = useRef(onWon); won.current = onWon;
