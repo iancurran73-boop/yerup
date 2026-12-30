@@ -11,11 +11,12 @@ export const post = <T = any>(p: string, b: any = {}, h?: Record<string, string>
 export const patch = <T = any>(p: string, b: any) => api<T>('PATCH', p, b);
 export const del = <T = any>(p: string) => api<T>('DELETE', p);
 
+/* also: other live messages to listen for, by name. */
 /* Calls fn whenever the server says something changed, and every 20 seconds as a fallback for poor signal. */
-export function live(url: string, fn: () => void) {
+export function live(url: string, fn: () => void, also: Record<string, (data: any) => void> = {}) {
   let es: EventSource | null = null, timer: any, stopped = false, soon: any;
   const kick = () => { clearTimeout(soon); soon = setTimeout(fn, 60); };
-  const open = () => { if (stopped) return; try { es = new EventSource(url); es.addEventListener('changed', kick); es.addEventListener('hello', kick); } catch {} };
+  const open = () => { if (stopped) return; try { es = new EventSource(url); es.addEventListener('changed', kick); es.addEventListener('hello', kick); for (const [what, then] of Object.entries(also)) es.addEventListener(what, (e: any) => { try { then(JSON.parse(e.data)); } catch { /* skip a mangled one */ } }); } catch {} };
   open(); timer = setInterval(fn, 20000);
   const vis = () => { if (document.visibilityState === 'visible') fn(); };
   document.addEventListener('visibilitychange', vis);

@@ -6,7 +6,7 @@ import '../styles/game.css';
 
 const LETTERS = 'ABCD';
 const picUrl = (p: string) => (p.startsWith('/') ? p : `/quiz/${p}`);   // the bank's own drawings live in /quiz; a host's uploads have a full path
-function teamId() {
+export function teamId() {
   let t = store.get('yu_singer');
   if (!/^[A-Za-z0-9_-]{16,80}$/.test(t)) { const b = new Uint8Array(18); crypto.getRandomValues(b); t = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, ''); store.set('yu_singer', t); }
   return t;

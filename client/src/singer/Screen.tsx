@@ -15,9 +15,10 @@ const lum = (hex: string) => { const v = [1, 3, 5].map((i) => parseInt(hex.slice
 export default function Screen() {
   const { slug = '' } = useParams();
   const base = `/api/p/${encodeURIComponent(slug)}`;
-  const [d, setD] = useState<any>(null), [missing, setMissing] = useState(false);
+  const [d, setD] = useState<any>(null), [missing, setMissing] = useState(false), [cheers, setCheers] = useState<number[] | null>(null);
   const refresh = useCallback(async () => { try { setD(await get(base + '/screen')); } catch (e: any) { if (e.status === 404) setMissing(true); } }, [base]);
-  useEffect(() => { refresh(); return live(base + '/events', refresh); }, [base, refresh]);
+  useEffect(() => { refresh(); return live(base + '/events', refresh, { cheer: setCheers }); }, [base, refresh]);
+  useEffect(() => { setCheers(null); }, [d?.race?.id]);   // every race starts quiet
   useEffect(() => { if (d) document.title = `${d.name}: ${d.mode === 'disco' ? 'now playing' : 'now singing'}`; }, [d]);
   // keep the TV or laptop awake while this page is showing
   useEffect(() => {
@@ -35,7 +36,7 @@ export default function Screen() {
   if (!d) return <div className="tv" aria-busy="true" />;
   if (game) {
     const corner = !sound[game] && <button className="rc-sound" onClick={soundOn}>Sound on</button>, look = { accent: d.colour, sign: d.name, corner };
-    return <div className="rc-box" style={{ position: 'fixed', inset: 0 }}><Suspense fallback={null}>{game === 'boxes' ? <BoxShow state={d.boxes} sound={sound.boxes} {...look} /> : <RaceShow state={d.race} sound={sound.race} {...look} />}</Suspense></div>;
+    return <div className="rc-box" style={{ position: 'fixed', inset: 0 }}><Suspense fallback={null}>{game === 'boxes' ? <BoxShow state={d.boxes} sound={sound.boxes} {...look} /> : <RaceShow state={d.race} sound={sound.race} cheers={cheers || d.race.cheers} join={d.race.phones ? d.url : ''} {...look} />}</Suspense></div>;
   }
   if (d.gameshow) return d.game && d.game !== 'quiz' ? <ShowScreen slug={slug} d={d} /> : <QuizScreen slug={slug} d={d} />;
   const accent = d.branded && d.theme?.panel ? d.theme.panel : d.colour, ground = d.branded && d.theme?.ground ? d.theme.ground : '#15130F';

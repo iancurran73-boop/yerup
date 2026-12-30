@@ -207,5 +207,5 @@ shows.get('/api/p/:slug/show', wrap(async (req, res) => {
   const a = /^[a-z0-9-]{1,60}$/.test(req.params.slug) ? await one('select * from accounts where slug = $1', [req.params.slug]) : null;
   if (!a) throw new Problem(404, 'No such page.');
   const on = a.gameshow && a.pro && standing(a).ok;
-  res.json({ on, game: a.game, name: a.name, colour: a.colour, show: on ? view(await showOf(a.id), a) : null, runners: on && a.game === 'race' ? runnersForPhone(a) : null });
+  res.json({ on, game: a.game, name: a.name, colour: a.colour, show: on ? view(await showOf(a.id), a) : null, runners: on && a.game === 'race' ? runnersForPhone(a, req.headers['x-singer']) : null });
 }));

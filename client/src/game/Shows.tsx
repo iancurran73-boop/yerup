@@ -1,11 +1,11 @@
 // Gameshow mode, the other games: bingo, the wheel, the numbers draw and higher or lower with playing cards. Host controls, the TV, a phone view, and printed bingo tickets.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { get, post, live, store } from '../api';
-import { QuizDesk } from './Quiz';
+import { QuizDesk, teamId } from './Quiz';
 import { Mascot } from '../lib/mascots';
 import RaceDesk from './RaceDesk';
+import RacePhone from './RacePhone';
 import BoxDesk from './BoxDesk';
-import { HORSES } from '../race/horses';
 import '../styles/game.css';
 
 const NAMES: Record<string, string> = { quiz: 'Quiz', bingo: 'Bingo', wheel: 'Wheel', draw: 'Numbers draw', cards: 'Higher or lower', tunes: 'Music bingo', boxes: 'The Last Box', race: 'Horse race' };
@@ -216,11 +216,11 @@ function CardsDesk({ show, act, log, cardLogo, mascot }: any) {
 const Log = ({ rows }: { rows: any[] }) => (rows?.length ? <details className="gm-log"><summary>Record of results ({rows.length})</summary><ol>{rows.map((r, i) => <li key={i}><b>{r.what}</b> <span className="mut">{when(r.at)}</span></li>)}</ol></details> : null);
 
 /* ---------- the TV ---------- */
-function useShow(slug: string) {
+function useShow(slug: string, head?: Record<string, string>) {
   const base = `/api/p/${encodeURIComponent(slug)}`, [g, setG] = useState<any>(null);
-  const refresh = useCallback(async () => { try { setG(await get(base + '/show')); } catch { /* keep the last screen */ } }, [base]);
+  const refresh = useCallback(async () => { try { setG(await get(base + '/show', head)); } catch { /* keep the last screen */ } }, [base]);
   useEffect(() => { refresh(); return live(base + '/events', refresh); }, [base, refresh]);
-  return g;
+  return g && { ...g, refresh };
 }
 const WHEEL = ['#e8472b', '#f2b233', '#2f9e5f', '#2f6fd0', '#8a4fd0', '#e86aa6', '#17a2a2', '#f07f2e'];
 function Wheel({ items, spins, last }: { items: string[]; spins: number; last: number | null }) {
@@ -276,7 +276,7 @@ export function ShowScreen({ slug, d }: { slug: string; d: any }) {
 
 /* ---------- a phone: follow along ---------- */
 export function ShowPhone({ slug, page }: { slug: string; page: any }) {
-  const g = useShow(slug), s = g?.show, kind = g?.game || page.game;
+  const g = useShow(slug, { 'x-singer': teamId() }), s = g?.show, kind = g?.game || page.game;
   useEffect(() => { document.title = `${page.name}: ${NAMES[kind] || 'games'}`; }, [page.name, kind]);
   return (
     <div className="gm gm-phone" style={{ ['--acc' as any]: page.colour }}>
@@ -284,8 +284,7 @@ export function ShowPhone({ slug, page }: { slug: string; page: any }) {
       <main aria-live="polite">
         {(!s || s.kind !== kind) && kind !== 'boxes' && !(kind === 'race' && g?.runners) && <div className="gm-card"><h1>{NAMES[kind]} coming up</h1><p>Keep this page open. It follows the game by itself.</p></div>}
         {kind === 'boxes' && <div className="gm-card"><h1>{NAMES.boxes}</h1><p>One player, one box to keep, and a prize in every one. Watch the big screen, and shout out what they should do.</p></div>}
-        {kind === 'race' && g?.runners && <div className="gm-card"><h1>{g.runners.off ? 'Watch the TV' : 'Pick your horse'}</h1><p>{g.runners.off ? 'The names are locked, and the result shows on the big screen.' : 'Tell the host which number you want.'}{g.runners.prize ? ` The winner gets ${g.runners.prize}.` : ''}</p>
-          <ol className="gm-horses">{HORSES.map((h, k) => <li key={k}><i style={{ background: h.colour, color: h.on }}>{k + 1}</i><b>{g.runners.names[k] || h.name}</b><span>{g.runners.backers[k] || (g.runners.off ? '' : 'Still free')}</span></li>)}</ol></div>}
+        {kind === 'race' && g?.runners && <RacePhone slug={slug} r={g.runners} refresh={g.refresh} />}
         {s?.kind === 'bingo' && kind === 'bingo' && <div className="gm-card"><h1>{s.called.length ? `Last number: ${s.called[s.called.length - 1]}` : 'Eyes down'}</h1><p>Playing for {PLAYING[s.playing].toLowerCase()}. {s.called.length} of 90 called. Mark your paper ticket and shout when you win.</p><div className="gm-called">{s.called.slice().reverse().map((n: number) => <Ball key={n} n={n} />)}</div></div>}
         {s?.kind === 'wheel' && kind === 'wheel' && <div className="gm-card"><h1>{s.last != null ? s.items[s.last] : 'Ready to spin'}</h1><p>{s.last != null ? 'That is where the last spin landed. Watch the big screen for the next one.' : 'Watch the big screen.'}</p></div>}
         {s?.kind === 'draw' && kind === 'draw' && <div className="gm-card"><h1>{s.done ? 'The numbers are out' : `${s.count} from ${s.pool}`}</h1><div className="gm-called">{s.shown.map((n: number) => <Ball key={n} n={n} />)}</div><p>{s.done ? 'Check them against yours.' : 'The balls appear here as they are drawn.'}</p></div>}

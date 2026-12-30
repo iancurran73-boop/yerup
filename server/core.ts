@@ -151,6 +151,8 @@ export function listen(accountId: number, req: Request, res: Response) {
   const set = listeners.get(accountId) || new Set<Response>(); set.add(res); listeners.set(accountId, set);
   req.on('close', () => { set.delete(res); if (!set.size) listeners.delete(accountId); });
 }
+/* A small live message that needs no page to look anything up, such as how loud the cheering is. */
+export function tell(accountId: number, what: string, data: any) { for (const res of listeners.get(accountId) || []) res.write(`event: ${what}\ndata: ${JSON.stringify(data)}\n\n`); }
 export function changed(accountId: number) {
   for (const res of listeners.get(accountId) || []) res.write('event: changed\ndata: {}\n\n');
   // after any change, see whether someone has just become next or is up
