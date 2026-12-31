@@ -278,6 +278,9 @@ export function ShowScreen({ slug, d }: { slug: string; d: any }) {
 export function ShowPhone({ slug, page }: { slug: string; page: any }) {
   const g = useShow(slug, { 'x-singer': teamId() }), s = g?.show, kind = g?.game || page.game;
   useEffect(() => { document.title = `${page.name}: ${NAMES[kind] || 'games'}`; }, [page.name, kind]);
+  // the result of a spin stays hidden here until the wheel on the TV has stopped
+  const [stopped, setStopped] = useState<any>(null), spinning = s?.kind === 'wheel' && s.wait > 0 && stopped !== s;
+  useEffect(() => { if (!spinning) return; const t = setTimeout(() => setStopped(s), s.wait); return () => clearTimeout(t); }, [s, spinning]);
   return (
     <div className="gm gm-phone" style={{ ['--acc' as any]: page.colour }}>
       <header><b>{page.name}</b><span>{s?.title || NAMES[kind]}</span></header>
@@ -286,7 +289,7 @@ export function ShowPhone({ slug, page }: { slug: string; page: any }) {
         {kind === 'boxes' && <div className="gm-card"><h1>{NAMES.boxes}</h1><p>One player, one box to keep, and a prize in every one. Watch the big screen, and shout out what they should do.</p></div>}
         {kind === 'race' && g?.runners && <RacePhone slug={slug} r={g.runners} refresh={g.refresh} />}
         {s?.kind === 'bingo' && kind === 'bingo' && <div className="gm-card"><h1>{s.called.length ? `Last number: ${s.called[s.called.length - 1]}` : 'Eyes down'}</h1><p>Playing for {PLAYING[s.playing].toLowerCase()}. {s.called.length} of 90 called. Mark your paper ticket and shout when you win.</p><div className="gm-called">{s.called.slice().reverse().map((n: number) => <Ball key={n} n={n} />)}</div></div>}
-        {s?.kind === 'wheel' && kind === 'wheel' && <div className="gm-card"><h1>{s.last != null ? s.items[s.last] : 'Ready to spin'}</h1><p>{s.last != null ? 'That is where the last spin landed. Watch the big screen for the next one.' : 'Watch the big screen.'}</p></div>}
+        {s?.kind === 'wheel' && kind === 'wheel' && <div className="gm-card"><h1>{spinning ? 'Spinning…' : s.last != null ? s.items[s.last] : 'Ready to spin'}</h1><p>{s.last != null && !spinning ? 'That is where the last spin landed. Watch the big screen for the next one.' : 'Watch the big screen.'}</p></div>}
         {s?.kind === 'draw' && kind === 'draw' && <div className="gm-card"><h1>{s.done ? 'The numbers are out' : `${s.count} from ${s.pool}`}</h1><div className="gm-called">{s.shown.map((n: number) => <Ball key={n} n={n} />)}</div><p>{s.done ? 'Check them against yours.' : 'The balls appear here as they are drawn.'}</p></div>}
         {s?.kind === 'tunes' && kind === 'tunes' && <div className="gm-card"><h1>{s.played ? `Song ${s.played} of ${s.total}` : 'Ears open'}</h1><p>Playing for {PLAYING[s.playing].toLowerCase()}. Mark your paper card when you hear a song on it, and shout when you win.</p>
           {s.reveal && s.gone.length > 0 && <ol className="gm-gone ph">{s.gone.map((g: any, i: number) => <li key={i}><span>{s.played - 1 - i}</span><b>{g.t}</b>{g.a && <i>{g.a}</i>}</li>)}</ol>}</div>}

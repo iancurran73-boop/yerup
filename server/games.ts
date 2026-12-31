@@ -49,6 +49,7 @@ const save = (accountId: number, kind: string, config: any, state: any) => q('in
 const want = async (a: any, kind: string) => { const s = await showOf(a.id); if (!s || s.kind !== kind) throw new Problem(409, 'Set that game up first.'); return s; };
 
 /* What the room may see. Numbers and results not yet called or drawn never leave the server. */
+const SPIN_MS = 6000;   // the TV's wheel turns for 5.4 seconds, plus a moment for the message to reach it
 const cardOf = (id: number) => ({ r: id % 13, s: Math.floor(id / 13) });   // r: 0 is a two, 12 is an ace (aces high); s: spades, hearts, diamonds, clubs
 function view(s: any, a: any) {
   if (!s) return null;
@@ -59,7 +60,10 @@ function view(s: any, a: any) {
   }
   if (s.kind === 'cards') return { kind: 'cards', n: c.n, cards: st.row.slice(0, st.shown).map(cardOf), over: st.over, swapped: st.swapped, last: st.last, title: c.title || '', back: c.back === 'logo' && a.card_logo ? a.card_logo : '', wantsLogo: c.back === 'logo', mascot: a.mascot || 'clack' };
   if (s.kind === 'bingo') return { kind: 'bingo', called: st.order.slice(0, st.called), playing: st.playing, title: c.title || '', own: !!c.own };
-  if (s.kind === 'wheel') return { kind: 'wheel', items: c.items, spins: st.spins.length, last: st.spins.length ? st.spins[st.spins.length - 1].i : null, title: c.title || '' };
+  if (s.kind === 'wheel') {   // wait: how long until the wheel on the TV has stopped, so that a phone does not give the result away
+    const spun = st.spins[st.spins.length - 1];
+    return { kind: 'wheel', items: c.items, spins: st.spins.length, last: spun ? spun.i : null, wait: spun ? Math.min(SPIN_MS, Math.max(0, SPIN_MS - (Date.now() - Date.parse(spun.at)))) : 0, title: c.title || '' };
+  }
   return { kind: 'draw', pool: c.pool, count: c.count, shown: st.numbers.slice(0, st.shown), done: st.shown >= c.count, title: c.title || '', past: st.past || [] };
 }
 

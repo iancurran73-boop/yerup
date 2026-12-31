@@ -406,7 +406,7 @@ async function signIn(c: any, path: string, body: any) { const r = await c.post(
   ok((await kaz.post(SH + '/wheel', { items: ['Only one'] })).s === 400 && (await kaz.post(SH + '/wheel/spin')).s === 409, 'a wheel needs at least two things on it');
   await kaz.post(SH + '/wheel', { items: ['Free drink', 'Sing a song', '', 'Spin again', 'Crisps'] });
   const sp = (await kaz.post(SH + '/wheel/spin')).j; rm = await room();
-  ok(rm.show.kind === 'wheel' && rm.show.items.length === 4 && sp.i >= 0 && sp.i < 4 && rm.show.last === sp.i && rm.show.spins === 1 && (await kaz.get(SH)).j.log[0].what === rm.show.items[sp.i], 'the wheel lands on one of its items and the result is recorded');
+  ok(rm.show.kind === 'wheel' && rm.show.items.length === 4 && sp.i >= 0 && sp.i < 4 && rm.show.last === sp.i && rm.show.wait > 3000 && rm.show.wait <= 6000 && rm.show.spins === 1 && (await kaz.get(SH)).j.log[0].what === rm.show.items[sp.i], 'the wheel lands on one of its items and the result is recorded');
   await kaz.post(SH + '/pick', { game: 'draw' }); await kaz.post(SH + '/draw', { pool: 20, count: 5 });
   rm = await room();
   ok(rm.show.kind === 'draw' && rm.show.shown.length === 0 && rm.show.done === false && !/"numbers":\[\d/.test(JSON.stringify({ ...rm, show: { ...rm.show, past: [] } })), 'a numbers draw starts with every ball hidden');
