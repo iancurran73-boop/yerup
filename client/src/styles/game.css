@@ -189,7 +189,7 @@
 .gm-gone li span{grid-row:1/3;font-weight:800;color:var(--acc,#FF7A5C);font-size:1.2em}
 .gm-gone li b{font-size:1.25em;line-height:1.15}
 .gm-gone li i{font-style:normal;opacity:.7;grid-column:2}
-.gm-gone.ph{margin-top:14px;font-size:14px;text-align:left}
+.gm-gone.ph{grid-area:auto;margin-top:14px;font-size:14px;text-align:left}
 .tk-page.tc-page{gap:9mm}
 .tc-card{border:1.5px solid #111;border-radius:4mm;padding:4mm 5mm 3mm;break-inside:avoid}
 .tc-card h1{font-size:15pt;margin:0 0 3mm;display:flex;justify-content:space-between;align-items:baseline}
